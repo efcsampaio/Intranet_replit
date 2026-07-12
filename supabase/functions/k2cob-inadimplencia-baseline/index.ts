@@ -54,10 +54,11 @@ const yieldLoop = () => new Promise<void>((r) => setTimeout(r, 0));
 
 // Extrai a data de pagamento de um registro fn_areceber, cobrindo variações do IXC.
 function extractDataPagamento(t: any): string | null {
-  const candidates = ["data_pagamento", "data_baixa", "data_baixado", "data_recebimento"];
+  // IXC usa `pagamento_data` (preferencial) e `baixa_data` como fallback.
+  const candidates = ["pagamento_data", "baixa_data", "credito_data"];
   for (const k of candidates) {
     const v = t?.[k];
-    if (v && typeof v === "string" && v !== "0000-00-00" && v !== "0000-00-00 00:00:00") {
+    if (v && typeof v === "string" && v.length >= 10 && v !== "0000-00-00" && v !== "0000-00-00 00:00:00") {
       return v.slice(0, 10);
     }
   }
