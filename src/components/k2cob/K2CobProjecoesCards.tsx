@@ -210,8 +210,7 @@ function ProjecaoCard({
   const accentText =
     tone === "rose" ? "text-rose-300" : tone === "emerald" ? "text-emerald-300" : "text-amber-300";
   const totalPct = totalProj > 0 ? Math.min(100, Math.round((totalReal / totalProj) * 100)) : 0;
-  const totalSoma = totalReal + totalProj;
-  const pctRetidoTotal = totalSoma > 0 ? (totalReal / totalSoma) * 100 : 0;
+  const pctRetidoTotal = totalProj > 0 ? (totalReal / totalProj) * 100 : 0;
 
   return (
     <Card className={`p-4 bg-[#0a0f1d] ${borderClass}`}>
@@ -241,7 +240,7 @@ function ProjecaoCard({
               {unitLabel && <span className="text-white/50 text-xs font-medium ml-1">{unitLabel}</span>}
             </div>
             <div className="text-[11px] text-white/60 mt-0.5">
-              Total {totalSoma}{unitLabel ? ` ${unitLabel}` : ""} · <span className={accentText}>{pctRetidoTotal.toFixed(1).replace(".", ",")}%</span> retido
+              <span className={accentText}>{pctRetidoTotal.toFixed(1).replace(".", ",")}%</span> retido
             </div>
           </div>
         </div>
