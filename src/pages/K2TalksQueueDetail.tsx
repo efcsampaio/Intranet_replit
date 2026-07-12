@@ -54,6 +54,7 @@ import AgendaConversaModal from "@/components/agenda/ConversaModal";
 import K2TalksAgentWorkspace from "@/components/k2talks/K2TalksAgentWorkspace";
 import K2CobSupervisorCardModal from "@/components/k2cob/K2CobSupervisorCardModal";
 import QueueBucketModal from "@/components/k2talks/QueueBucketModal";
+import Assinatura72hPilotCard from "@/components/k2talks/Assinatura72hPilotCard";
 import { RenovacaoOutreachKpis } from "@/components/crm/RenovacaoOutreachKpis";
 import LembreteD1EstimateModal from "@/components/k2talks/LembreteD1EstimateModal";
 import LembreteD1EnviadosModal from "@/components/k2talks/LembreteD1EnviadosModal";
@@ -1321,6 +1322,7 @@ const K2TalksQueueDetail = () => {
                         onClick={() => setBucket("ia_renovados")}
                       />
                     )}
+                    {isRenovIaQueue && <Assinatura72hPilotCard />}
                     {isRenovacaoQueue && (
                       <KpiTile
                         label="Renovados"
