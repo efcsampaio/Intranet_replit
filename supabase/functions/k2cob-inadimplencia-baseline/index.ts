@@ -262,11 +262,20 @@ Deno.serve(async (req) => {
     }
 
     // ---------- STATS (default) ----------
-    const { data: rows, error } = await supa
-      .from("k2cob_inadimplencia_baseline")
-      .select("valor, data_pagamento")
-      .eq("ano", ano).eq("mes", mes);
-    if (error) throw error;
+    // Pagina para escapar do limite default do PostgREST (1000 linhas).
+    const rows: { valor: number | string | null; data_pagamento: string | null }[] = [];
+    const PAGE = 1000;
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supa
+        .from("k2cob_inadimplencia_baseline")
+        .select("valor, data_pagamento")
+        .eq("ano", ano).eq("mes", mes)
+        .range(from, from + PAGE - 1);
+      if (error) throw error;
+      const batch = data ?? [];
+      rows.push(...batch);
+      if (batch.length < PAGE) break;
+    }
 
     const baseline_titulos = rows?.length ?? 0;
     const baseline_valor = (rows ?? []).reduce((s, r) => s + Number(r.valor ?? 0), 0);
