@@ -3510,6 +3510,45 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_inadimplencia_baseline: {
+        Row: {
+          ano: number
+          contrato_status: string | null
+          created_at: string
+          data_pagamento: string | null
+          data_vencimento: string | null
+          id_cliente: string | null
+          id_titulo: string
+          mes: number
+          updated_at: string
+          valor: number | null
+        }
+        Insert: {
+          ano: number
+          contrato_status?: string | null
+          created_at?: string
+          data_pagamento?: string | null
+          data_vencimento?: string | null
+          id_cliente?: string | null
+          id_titulo: string
+          mes: number
+          updated_at?: string
+          valor?: number | null
+        }
+        Update: {
+          ano?: number
+          contrato_status?: string | null
+          created_at?: string
+          data_pagamento?: string | null
+          data_vencimento?: string | null
+          id_cliente?: string | null
+          id_titulo?: string
+          mes?: number
+          updated_at?: string
+          valor?: number | null
+        }
+        Relationships: []
+      }
       k2cob_inadimplencia_titulos_cache: {
         Row: {
           ano: number
