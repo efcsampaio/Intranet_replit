@@ -3531,6 +3531,27 @@ export type Database = {
         }
         Relationships: []
       }
+      k2cob_ixc_mes_cache: {
+        Row: {
+          ano: number
+          mes: number
+          payload: Json
+          updated_at: string
+        }
+        Insert: {
+          ano: number
+          mes: number
+          payload: Json
+          updated_at?: string
+        }
+        Update: {
+          ano?: number
+          mes?: number
+          payload?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       k2cob_messages: {
         Row: {
           body: string | null
