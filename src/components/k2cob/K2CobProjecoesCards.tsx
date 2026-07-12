@@ -28,7 +28,19 @@ const MES_LABELS = [
 export default function K2CobProjecoesCards() {
   const current = useK2CobProjecoes(0);
   const next = useK2CobProjecoes(1);
-  const inadTitulos = useK2CobInadimplenciaTitulos(next.ano, next.mes);
+  // Regra: inadimplência = último mês FECHADO (base(fechado) - base(fechado-1)).
+  // Meses correntes/futuros ainda têm todas as faturas em status=A (ninguém pagou),
+  // então só o último mês encerrado representa inadimplência real.
+  const lastClosed = (() => {
+    const nowSp = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    const [y, m] = nowSp.split("-").map(Number);
+    const prevY = m === 1 ? y - 1 : y;
+    const prevM = m === 1 ? 12 : m - 1;
+    return { ano: prevY, mes: prevM };
+  })();
+  const inadTitulos = useK2CobInadimplenciaTitulos(lastClosed.ano, lastClosed.mes);
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
