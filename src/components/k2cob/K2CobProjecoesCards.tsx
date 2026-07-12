@@ -12,6 +12,7 @@ import {
   type ProjecaoRow,
 } from "@/hooks/useK2CobProjecoes";
 import { useK2CobInadimplenciaTitulos } from "@/hooks/useK2CobInadimplenciaTitulos";
+import { useK2CobInadimplenciaBaselineStats } from "@/hooks/useK2CobInadimplenciaBaselineStats";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
