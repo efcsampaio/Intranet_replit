@@ -109,7 +109,31 @@ Deno.serve(async (req) => {
     }
   }
 
-
+  // Para títulos avulsos (id_contrato=0), o filtro do relatório IXC usa cliente.ativo='S'.
+  // Buscar o status de ativo dos clientes envolvidos em avulsos.
+  const avulsoClienteIds = Array.from(new Set(
+    titulos
+      .filter((t) => !String(t.id_contrato ?? "") || String(t.id_contrato) === "0")
+      .map((t) => String(t.id_cliente ?? ""))
+      .filter(Boolean),
+  ));
+  const clienteAtivo = new Map<string, string>();
+  for (let i = 0; i < avulsoClienteIds.length; i += 100) {
+    const chunk = avulsoClienteIds.slice(i, i + 100);
+    const gp = JSON.stringify([{ TB: "cliente.id", OP: "IN", P: chunk.join(",") }]);
+    let cp = 1;
+    while (cp <= 20) {
+      const j = await ixcListar(TOKEN, "/cliente", {
+        qtype: "cliente.id", query: "", session: "1",
+        sortname: "cliente.id", sortorder: "asc",
+        rp: "500", page: String(cp), grid_param: gp,
+      });
+      const regs: any[] = j?.registros ?? [];
+      for (const c of regs) clienteAtivo.set(String(c.id), String(c.ativo ?? "?"));
+      if (regs.length < 500) break;
+      cp++;
+    }
+  }
 
   const clientes = new Set<string>();
   let count = 0;
@@ -119,9 +143,15 @@ Deno.serve(async (req) => {
   const keptIds: string[] = [];
   for (const t of titulos) {
     const idContrato = String(t.id_contrato ?? "");
-    // Título avulso (sem contrato) entra igual ao IXC
     const isAvulso = !idContrato || idContrato === "0";
-    const cst = isAvulso ? "A" : (contratoStatus.get(idContrato) ?? "MISSING");
+    let cst: string;
+    if (isAvulso) {
+      // avulso passa se cliente.ativo='S'
+      const idCli = String(t.id_cliente ?? "");
+      cst = clienteAtivo.get(idCli) === "S" ? "A" : `AVULSO_CLI_${clienteAtivo.get(idCli) ?? "?"}`;
+    } else {
+      cst = contratoStatus.get(idContrato) ?? "MISSING";
+    }
     if (cst !== "A") {
       dropByStatus[cst] = (dropByStatus[cst] ?? 0) + 1;
       droppedIds.push(String(t.id));
