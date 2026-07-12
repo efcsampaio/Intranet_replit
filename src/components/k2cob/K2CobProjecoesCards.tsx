@@ -11,6 +11,7 @@ import {
   type ProjecaoFonte,
   type ProjecaoRow,
 } from "@/hooks/useK2CobProjecoes";
+import { useK2CobInadimplenciaTitulos } from "@/hooks/useK2CobInadimplenciaTitulos";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
