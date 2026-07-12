@@ -112,38 +112,55 @@ Deno.serve(async (req) => {
     // ---------- BUILD ----------
     if (action === "build") {
       // Busca TODOS os títulos com vencimento no mês (sem filtro de status)
-      const grid_param = JSON.stringify([
+      // Estratégia leve: 2 queries com filtro server-side (evita puxar toda base).
+      //   A) status='A' hoje → títulos ainda inadimplentes.
+      //   B) pagamento_data > fim_mes → títulos que foram pagos APÓS o fechamento
+      //      (estavam inadimplentes na foto de fechamento).
+      const fetchAllPages = async (grid_param: string) => {
+        const rp = 500;
+        const acc: any[] = [];
+        let page = 1, total = Number.POSITIVE_INFINITY, pages = 0;
+        while (acc.length < total && pages < 200) {
+          const j = await ixcListar("/fn_areceber", {
+            qtype: "fn_areceber.id", query: "", session: "1",
+            sortname: "fn_areceber.id", sortorder: "asc",
+            rp: String(rp), page: String(page), grid_param,
+          });
+          const regs: any[] = j?.registros ?? [];
+          if (pages === 0) {
+            const t = parseInt(String(j?.total ?? regs.length), 10);
+            total = Number.isFinite(t) && t > 0 ? t : regs.length;
+          }
+          if (regs.length === 0) break;
+          for (const t of regs) acc.push(t);
+          pages++;
+          await yieldLoop();
+          if (regs.length < rp) break;
+          page++;
+        }
+        return acc;
+      };
+
+      const gpA = JSON.stringify([
         { TB: "fn_areceber.data_vencimento", OP: ">=", P: range.from },
         { TB: "fn_areceber.data_vencimento", OP: "<=", P: range.to },
+        { TB: "fn_areceber.status", OP: "=", P: "A" },
       ]);
-      const rp = 500;
-      const titulos: any[] = [];
-      let page = 1, total = Number.POSITIVE_INFINITY, pages = 0;
-      while (titulos.length < total && pages < 200) {
-        const j = await ixcListar("/fn_areceber", {
-          qtype: "fn_areceber.id", query: "", session: "1",
-          sortname: "fn_areceber.data_vencimento", sortorder: "asc",
-          rp: String(rp), page: String(page), grid_param,
-        });
-        const regs: any[] = j?.registros ?? [];
-        if (pages === 0) {
-          const t = parseInt(String(j?.total ?? regs.length), 10);
-          total = Number.isFinite(t) && t > 0 ? t : regs.length;
-        }
-        if (regs.length === 0) break;
-        for (const t of regs) titulos.push(t);
-        pages++;
-        await yieldLoop();
-        if (regs.length < rp) break;
-        page++;
-      }
+      const gpB = JSON.stringify([
+        { TB: "fn_areceber.data_vencimento", OP: ">=", P: range.from },
+        { TB: "fn_areceber.data_vencimento", OP: "<=", P: range.to },
+        { TB: "fn_areceber.pagamento_data", OP: ">", P: range.to },
+      ]);
+      const tituliA = await fetchAllPages(gpA);
+      const tituliB = await fetchAllPages(gpB);
 
-      // Filtra os que estavam inadimplentes no fim do mês
+      // Deduplica por id
+      const byId = new Map<string, any>();
+      for (const t of [...tituliA, ...tituliB]) byId.set(String(t.id), t);
+      const candidatos = Array.from(byId.values());
+      const titulos = candidatos; // p/ retorno de debug
       const fimMes = range.to;
-      const candidatos = titulos.filter((t) => {
-        const dp = extractDataPagamento(t);
-        return dp === null || dp > fimMes;
-      });
+
 
       // Verifica contrato ativo
       const contratoIds = Array.from(new Set(candidatos.map(contratoEfetivo).filter(Boolean)));
