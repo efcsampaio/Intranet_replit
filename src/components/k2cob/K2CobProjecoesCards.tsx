@@ -28,10 +28,24 @@ const MES_LABELS = [
 export default function K2CobProjecoesCards() {
   const current = useK2CobProjecoes(0);
   const next = useK2CobProjecoes(1);
+  const inadTitulos = useK2CobInadimplenciaTitulos(next.ano, next.mes);
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+
+  // Sobrescreve a linha de inadimplência do próximo mês para usar TÍTULOS a receber
+  // do IXC (regra: base(próximo mês) - base(mês atual) em fn_areceber com contrato ativo).
+  const nextRowsOverride: ProjecaoRow[] = next.rows.map((r) =>
+    r.fonte === "inadimplencia"
+      ? {
+          ...r,
+          projetado_cancel: inadTitulos.projecao_titulos,
+          projetado_retido: inadTitulos.projecao_titulos,
+        }
+      : r
+  );
+  const nextTotalProjOverride = nextRowsOverride.reduce((s, r) => s + r.projetado_cancel, 0);
 
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
