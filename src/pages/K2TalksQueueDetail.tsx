@@ -1322,6 +1322,7 @@ const K2TalksQueueDetail = () => {
                         onClick={() => setBucket("ia_renovados")}
                       />
                     )}
+                    {isRenovIaQueue && <Assinatura72hPilotCard />}
                     {isRenovacaoQueue && (
                       <KpiTile
                         label="Renovados"
