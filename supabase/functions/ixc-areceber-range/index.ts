@@ -68,15 +68,14 @@ Deno.serve(async (req) => {
     page++;
   }
 
-  // Coleta contratos únicos e filtra por status='A'
+  // Coleta contratos únicos e obtém status de cada um
   const contratoIds = Array.from(new Set(titulos.map((t) => String(t.id_contrato ?? "")).filter(Boolean)));
-  const contratosAtivos = new Set<string>();
+  const contratoStatus = new Map<string, string>();
   const chunkSize = 500;
   for (let i = 0; i < contratoIds.length; i += chunkSize) {
     const chunk = contratoIds.slice(i, i + chunkSize);
     const gp = JSON.stringify([
       { TB: "cliente_contrato.id", OP: "IN", P: chunk.join(",") },
-      { TB: "cliente_contrato.status", OP: "=", P: "A" },
     ]);
     let cp = 1;
     while (cp <= 20) {
@@ -91,38 +90,44 @@ Deno.serve(async (req) => {
         grid_param: gp,
       });
       const regs: any[] = j?.registros ?? [];
-      for (const c of regs) contratosAtivos.add(String(c.id));
+      for (const c of regs) contratoStatus.set(String(c.id), String(c.status ?? "?"));
       if (regs.length < 1000) break;
       cp++;
     }
   }
 
-  // Métricas finais: status='A' + contrato ativo
   const clientes = new Set<string>();
   let count = 0;
   let valorTotal = 0;
-  const semContrato: any[] = [];
+  const dropByStatus: Record<string, number> = {};
+  const droppedIds: string[] = [];
+  const keptIds: string[] = [];
   for (const t of titulos) {
     const idContrato = String(t.id_contrato ?? "");
-    if (!idContrato) { semContrato.push(t); continue; }
-    if (!contratosAtivos.has(idContrato)) continue;
+    const cst = idContrato ? (contratoStatus.get(idContrato) ?? "MISSING") : "NO_CONTRACT";
+    if (cst !== "A") {
+      dropByStatus[cst] = (dropByStatus[cst] ?? 0) + 1;
+      droppedIds.push(String(t.id));
+      continue;
+    }
     count++;
+    keptIds.push(String(t.id));
     if (t.id_cliente) clientes.add(String(t.id_cliente));
     const v = parseFloat(String(t.valor ?? "0").replace(",", "."));
     if (!isNaN(v)) valorTotal += v;
   }
 
+  const debug = u.searchParams.get("debug") === "1";
   return new Response(JSON.stringify({
     from, to,
     titulos_status_A_bruto: titulos.length,
     contratos_unicos: contratoIds.length,
-    contratos_ativos: contratosAtivos.size,
-    titulos_sem_contrato: semContrato.length,
-    // Resultado final:
     titulos: count,
     clientes_unicos: clientes.size,
     valor_total: valorTotal,
     status_breakdown_bruto: statusCount,
+    drop_por_status_contrato: dropByStatus,
     pages,
+    ...(debug ? { keptIds, droppedIds } : {}),
   }, null, 2), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });
