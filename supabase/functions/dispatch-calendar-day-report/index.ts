@@ -9,12 +9,20 @@ const corsHeaders = {
 };
 
 type CampaignKey =
-  | "renov_ia" | "lembrete_d1" | "k2cob_d1_d7"
+  | "renov_ia" | "renovacao_72h" | "lembrete_d1" | "k2cob_d1_d7"
   | "sorte_ultima_chamada" | "retencao_final" | "winback" | "atlas_piloto";
 
 const KEYS: CampaignKey[] = [
-  "renov_ia", "lembrete_d1", "k2cob_d1_d7", "sorte_ultima_chamada", "retencao_final", "winback", "atlas_piloto",
+  "renov_ia", "renovacao_72h", "lembrete_d1", "k2cob_d1_d7", "sorte_ultima_chamada", "retencao_final", "winback", "atlas_piloto",
 ];
+
+// Mapa template_name → mailling humano (para breakdown do Renov_IA)
+const RENOV_IA_TEMPLATE_LABEL: Record<string, string> = {
+  renovacao_presente_mega_v1: "Bulk pilot (virgens)",
+  renovacao_segunda_chamada_v1: "2ª chamada",
+};
+// Templates que NÃO são Renov_IA "regular" (têm card próprio)
+const RENOV_IA_EXCLUDE = new Set(["renov_ia_assinatura_72h"]);
 
 function dayRange(dateISO: string) {
   // Interpreta a data como dia em America/Sao_Paulo (UTC-3).
@@ -25,14 +33,53 @@ function dayRange(dateISO: string) {
 
 async function countRenovIA(admin: any, dateISO: string) {
   const { start, end } = dayRange(dateISO);
-  const base = admin.from("renovacao_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end);
-  const [{ count: sent = 0 }, failed, interagiu, success] = await Promise.all([
-    base,
-    admin.from("renovacao_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end).eq("status", "failed"),
-    admin.from("renovacao_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end).not("replied_at", "is", null),
-    admin.from("renovacao_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end).eq("button_clicked", "renovou"),
+  // Puxa todos os disparos Renov_IA do dia (exceto 72h+) e agrega em memória
+  const rows: any[] = [];
+  const PAGE = 1000;
+  let from = 0;
+  for (let i = 0; i < 20; i++) {
+    const { data, error } = await admin
+      .from("renovacao_outreach")
+      .select("id, template_name, status, replied_at, button_clicked")
+      .gte("sent_at", start).lte("sent_at", end)
+      .range(from, from + PAGE - 1);
+    if (error) throw error;
+    const chunk = (data ?? []) as any[];
+    rows.push(...chunk);
+    if (chunk.length < PAGE) break;
+    from += PAGE;
+  }
+  const filtered = rows.filter(r => !RENOV_IA_EXCLUDE.has(String(r.template_name ?? "")));
+  const sent = filtered.length;
+  const failed = filtered.filter(r => r.status === "failed").length;
+  const interagiu = filtered.filter(r => r.replied_at).length;
+  const success = filtered.filter(r => r.button_clicked === "renovou").length;
+
+  // Breakdown por template (mailling)
+  const byTpl: Record<string, { sent: number; interagiu: number; success: number }> = {};
+  for (const r of filtered) {
+    const tpl = String(r.template_name ?? "outros");
+    const b = byTpl[tpl] ??= { sent: 0, interagiu: 0, success: 0 };
+    b.sent++;
+    if (r.replied_at) b.interagiu++;
+    if (r.button_clicked === "renovou") b.success++;
+  }
+  const breakdown = Object.entries(byTpl)
+    .map(([tpl, v]) => ({ mailling: RENOV_IA_TEMPLATE_LABEL[tpl] ?? tpl, template_name: tpl, ...v }))
+    .sort((a, b) => b.sent - a.sent);
+
+  return { sent, failed, interagiu, success, breakdown };
+}
+
+async function countRenov72h(admin: any, dateISO: string) {
+  const { start, end } = dayRange(dateISO);
+  const [sent, failed, interagiu, success] = await Promise.all([
+    admin.from("renovacao_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end).eq("template_name", "renov_ia_assinatura_72h"),
+    admin.from("renovacao_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end).eq("template_name", "renov_ia_assinatura_72h").eq("status", "failed"),
+    admin.from("renovacao_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end).eq("template_name", "renov_ia_assinatura_72h").not("replied_at", "is", null),
+    admin.from("renovacao_outreach").select("id", { count: "exact", head: true }).gte("sent_at", start).lte("sent_at", end).eq("template_name", "renov_ia_assinatura_72h").eq("button_clicked", "assinar_agora"),
   ]);
-  return { sent: sent ?? 0, failed: failed.count ?? 0, interagiu: interagiu.count ?? 0, success: success.count ?? 0 };
+  return { sent: sent.count ?? 0, failed: failed.count ?? 0, interagiu: interagiu.count ?? 0, success: success.count ?? 0 };
 }
 
 async function countLembretePixSuccess(admin: any, table: string, dateISO: string) {
@@ -164,9 +211,10 @@ Deno.serve(async (req) => {
     }, []).map(({ _k, ...rest }: any) => rest);
 
     const items = await Promise.all(KEYS.map(async (key) => {
-      let counts;
+      let counts: any;
       try {
         if (key === "renov_ia") counts = await countRenovIA(admin, date);
+        else if (key === "renovacao_72h") counts = await countRenov72h(admin, date);
         else if (key === "lembrete_d1") counts = await countLembreteD1(admin, date);
         else if (key === "k2cob_d1_d7") counts = await countK2Cob(admin, date);
         else if (key === "sorte_ultima_chamada") counts = await countSorte(admin, date);
