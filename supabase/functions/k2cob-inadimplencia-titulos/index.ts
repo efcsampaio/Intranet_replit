@@ -1,37 +1,33 @@
 // Projeção de inadimplência do próximo mês em TÍTULOS a receber (IXC).
 //
-// Regra:
-// - Base do mês M = títulos com data_vencimento no "mês IXC" de M, onde:
-//     endM = último dia calendário de M; se cair em fim de semana, rola p/ próximo dia útil.
-//     startM = (endM_do_mês_anterior) + 1 dia.
-//   (Ex.: Junho/26: 31/05 = domingo → rola p/ 01/06 → start Junho = 02/06; end Junho = 30/06 útil).
-// - Filtros: fn_areceber.status = 'A' + cliente_contrato.status = 'A'.
-// - Projeção líquida = base(M) - base(M-1)  (subtrai clientes vindos do mês anterior
-//   que serão cancelados neste mês, conforme regra de negócio K2Cob).
+// Estratégia CPU-safe:
+//   - Sempre retornamos IMEDIATAMENTE o payload salvo em cache (k2cob_inadimplencia_titulos_cache).
+//   - Se o cache está velho (> 3h) ou não existe, disparamos a recomputação em background
+//     via EdgeRuntime.waitUntil. Assim uma requisição do frontend nunca estoura CPU.
+//   - Se não há cache algum, computamos inline (primeira vez).
 //
-// Query params:
-//   ano=YYYY  mes=1..12   (mês alvo da projeção; default = próximo mês em SP)
+// Regra de janela do "mês IXC":
+//   endM = último dia calendário; rola p/ próximo dia útil se cair em fim de semana.
+//   startM = endM_do_mês_anterior + 1 dia.
+// Projeção líquida = base(mes) - base(mes-1) em fn_areceber status=A + contrato ativo.
 
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 
 const TOKEN = Deno.env.get("DEVLEM1_API_TOKEN")!;
+const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3h
 
 function pad(n: number) { return String(n).padStart(2, "0"); }
 function iso(d: Date) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
 function isWeekend(d: Date) { const w = d.getDay(); return w === 0 || w === 6; }
-
 function rollForwardBusiness(d: Date): Date {
   const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
   while (isWeekend(x)) x.setDate(x.getDate() + 1);
   return x;
 }
-
 function lastDayOfMonthRolled(y: number, m: number): Date {
-  // m: 1..12
-  const last = new Date(y, m, 0); // dia 0 do mês seguinte = último do mês m
-  return rollForwardBusiness(last);
+  return rollForwardBusiness(new Date(y, m, 0));
 }
-
 function rangeForMonth(y: number, m: number): { from: string; to: string } {
   const end = lastDayOfMonthRolled(y, m);
   const prevY = m === 1 ? y - 1 : y;
@@ -40,17 +36,6 @@ function rangeForMonth(y: number, m: number): { from: string; to: string } {
   const start = new Date(prevEnd);
   start.setDate(start.getDate() + 1);
   return { from: iso(start), to: iso(end) };
-}
-
-function saoPauloYearMonth(): { y: number; m: number } {
-  const s = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  const [y, m] = s.split("-").map(Number);
-  return { y, m };
 }
 
 async function ixcListar(endpoint: string, body: Record<string, string>) {
@@ -157,37 +142,82 @@ async function baseParaMes(from: string, to: string) {
   return { titulos: count, clientes: clientes.size, valor };
 }
 
+async function computePayload(ano: number, mes: number) {
+  const prevY = mes === 1 ? ano - 1 : ano;
+  const prevM = mes === 1 ? 12 : mes - 1;
+  const rangeTarget = rangeForMonth(ano, mes);
+  const rangePrev = rangeForMonth(prevY, prevM);
+
+  // Sequencial para reduzir pressão momentânea de CPU (JSON.parse de 1000+ registros).
+  const target = await baseParaMes(rangeTarget.from, rangeTarget.to);
+  const prev = await baseParaMes(rangePrev.from, rangePrev.to);
+
+  return {
+    ano, mes,
+    range_target: rangeTarget,
+    range_prev: rangePrev,
+    target,
+    prev,
+    projecao_titulos: Math.max(0, target.titulos - prev.titulos),
+    projecao_valor: Math.max(0, target.valor - prev.valor),
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
   try {
     const url = new URL(req.url);
-    const now = saoPauloYearMonth();
-    const ano = parseInt(url.searchParams.get("ano") ?? String(now.y), 10);
-    const mes = parseInt(url.searchParams.get("mes") ?? String(now.m + 1 > 12 ? 1 : now.m + 1), 10);
+    const nowSp = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    const [ySp, mSp] = nowSp.split("-").map(Number);
+    const ano = parseInt(url.searchParams.get("ano") ?? String(ySp), 10);
+    const mes = parseInt(url.searchParams.get("mes") ?? String(mSp + 1 > 12 ? 1 : mSp + 1), 10);
+    const force = url.searchParams.get("force") === "1";
 
-    const prevY = mes === 1 ? ano - 1 : ano;
-    const prevM = mes === 1 ? 12 : mes - 1;
+    const supa = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+    );
 
-    const rangeTarget = rangeForMonth(ano, mes);
-    const rangePrev = rangeForMonth(prevY, prevM);
+    // 1) tentar cache
+    const { data: cached } = await supa
+      .from("k2cob_inadimplencia_titulos_cache")
+      .select("payload, updated_at")
+      .eq("ano", ano).eq("mes", mes).maybeSingle();
 
-    const [target, prev] = await Promise.all([
-      baseParaMes(rangeTarget.from, rangeTarget.to),
-      baseParaMes(rangePrev.from, rangePrev.to),
-    ]);
+    const cacheAgeMs = cached ? Date.now() - new Date(cached.updated_at).getTime() : Infinity;
+    const stale = cacheAgeMs > CACHE_TTL_MS;
 
-    const projecao_titulos = Math.max(0, target.titulos - prev.titulos);
-    const projecao_valor = Math.max(0, target.valor - prev.valor);
+    // 2) se cache existe: retornar imediato. Se stale (ou force), agendar refresh em bg.
+    if (cached && !force) {
+      if (stale) {
+        // @ts-ignore - EdgeRuntime global disponível no Deno Deploy Supabase
+        EdgeRuntime.waitUntil((async () => {
+          try {
+            const fresh = await computePayload(ano, mes);
+            await supa.from("k2cob_inadimplencia_titulos_cache")
+              .upsert({ ano, mes, payload: fresh, updated_at: new Date().toISOString() });
+          } catch (e) {
+            console.error("bg refresh error", e);
+          }
+        })());
+      }
+      return new Response(JSON.stringify({
+        ...(cached.payload as Record<string, unknown>),
+        _cache: { updated_at: cached.updated_at, stale },
+      }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
-    return new Response(JSON.stringify({
-      ano, mes,
-      range_target: rangeTarget,
-      range_prev: rangePrev,
-      target,
-      prev,
-      projecao_titulos,
-      projecao_valor,
-    }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    // 3) sem cache: computar inline (uma única vez); salvar; retornar
+    const fresh = await computePayload(ano, mes);
+    await supa.from("k2cob_inadimplencia_titulos_cache")
+      .upsert({ ano, mes, payload: fresh, updated_at: new Date().toISOString() });
+
+    return new Response(JSON.stringify({ ...fresh, _cache: { updated_at: new Date().toISOString(), stale: false } }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
   } catch (e) {
     return new Response(JSON.stringify({ error: String((e as Error)?.message ?? e) }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
