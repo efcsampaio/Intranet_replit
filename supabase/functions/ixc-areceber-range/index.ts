@@ -1,8 +1,25 @@
 // Consulta contas a receber no IXC por intervalo de data_vencimento.
+// Filtros: status='A' (a receber) e cliente_contrato.status='A' (contrato ativo).
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
+
+async function ixcListar(token: string, endpoint: string, body: Record<string, string>) {
+  const params = new URLSearchParams(body);
+  const r = await fetch(`https://sistemak2.com.br/webservice/v1${endpoint}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+      "Authorization": `Basic ${btoa(token)}`,
+      "ixcsoft": "listar",
+    },
+    body: params.toString(),
+  });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`IXC ${endpoint} ${r.status}: ${t.substring(0, 200)}`);
+  return JSON.parse(t);
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -17,57 +34,95 @@ Deno.serve(async (req) => {
     { TB: "fn_areceber.status", OP: "=", P: "A" },
   ]);
 
-  const clientes = new Set<string>();
-  let total = 0;
-  let page = 1;
-  const rp = 500;
-  let pages = 0;
+  const rp = 1000;
+  const titulos: any[] = [];
   const statusCount: Record<string, number> = {};
-  let valorTotal = 0;
+  let page = 1;
+  let totalReg = Number.POSITIVE_INFINITY;
+  let pages = 0;
 
-  while (true) {
-    const body = new URLSearchParams({
-      page: String(page),
-      rp: String(rp),
+  while (titulos.length < totalReg && pages < 200) {
+    const j = await ixcListar(TOKEN, "/fn_areceber", {
+      qtype: "fn_areceber.id",
+      query: "",
+      session: "1",
       sortname: "fn_areceber.data_vencimento",
       sortorder: "asc",
+      rp: String(rp),
+      page: String(page),
       grid_param,
-    }).toString();
-
-    const r = await fetch("https://sistemak2.com.br/webservice/v1/fn_areceber", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "Authorization": `Basic ${btoa(TOKEN)}`,
-        "ixcsoft": "listar",
-      },
-      body,
     });
-    const j: any = await r.json();
     const registros: any[] = j?.registros ?? [];
+    if (pages === 0) {
+      const t = parseInt(String(j?.total ?? registros.length), 10);
+      totalReg = Number.isFinite(t) && t > 0 ? t : registros.length;
+    }
     if (registros.length === 0) break;
     for (const t of registros) {
-      total++;
-      if (t.id_cliente) clientes.add(String(t.id_cliente));
+      titulos.push(t);
       const s = String(t.status ?? "?");
       statusCount[s] = (statusCount[s] ?? 0) + 1;
-      const v = parseFloat(String(t.valor ?? "0").replace(",", "."));
-      if (!isNaN(v)) valorTotal += v;
     }
     pages++;
-    const totalReg = Number(j?.total ?? 0);
     if (registros.length < rp) break;
-    if (total >= totalReg) break;
     page++;
-    if (pages > 200) break;
+  }
+
+  // Coleta contratos únicos e filtra por status='A'
+  const contratoIds = Array.from(new Set(titulos.map((t) => String(t.id_contrato ?? "")).filter(Boolean)));
+  const contratosAtivos = new Set<string>();
+  const chunkSize = 500;
+  for (let i = 0; i < contratoIds.length; i += chunkSize) {
+    const chunk = contratoIds.slice(i, i + chunkSize);
+    const gp = JSON.stringify([
+      { TB: "cliente_contrato.id", OP: "IN", P: chunk.join(",") },
+      { TB: "cliente_contrato.status", OP: "=", P: "A" },
+    ]);
+    let cp = 1;
+    while (cp <= 20) {
+      const j = await ixcListar(TOKEN, "/cliente_contrato", {
+        qtype: "cliente_contrato.id",
+        query: "",
+        session: "1",
+        sortname: "cliente_contrato.id",
+        sortorder: "asc",
+        rp: "1000",
+        page: String(cp),
+        grid_param: gp,
+      });
+      const regs: any[] = j?.registros ?? [];
+      for (const c of regs) contratosAtivos.add(String(c.id));
+      if (regs.length < 1000) break;
+      cp++;
+    }
+  }
+
+  // Métricas finais: status='A' + contrato ativo
+  const clientes = new Set<string>();
+  let count = 0;
+  let valorTotal = 0;
+  const semContrato: any[] = [];
+  for (const t of titulos) {
+    const idContrato = String(t.id_contrato ?? "");
+    if (!idContrato) { semContrato.push(t); continue; }
+    if (!contratosAtivos.has(idContrato)) continue;
+    count++;
+    if (t.id_cliente) clientes.add(String(t.id_cliente));
+    const v = parseFloat(String(t.valor ?? "0").replace(",", "."));
+    if (!isNaN(v)) valorTotal += v;
   }
 
   return new Response(JSON.stringify({
     from, to,
-    titulos: total,
+    titulos_status_A_bruto: titulos.length,
+    contratos_unicos: contratoIds.length,
+    contratos_ativos: contratosAtivos.size,
+    titulos_sem_contrato: semContrato.length,
+    // Resultado final:
+    titulos: count,
     clientes_unicos: clientes.size,
     valor_total: valorTotal,
-    status_breakdown: statusCount,
+    status_breakdown_bruto: statusCount,
     pages,
   }, null, 2), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
 });
