@@ -54,10 +54,13 @@ async function ixcListar(endpoint: string, body: Record<string, string>) {
 }
 
 async function baseParaMes(from: string, to: string) {
+  // Filtramos contrato ativo DIRETO no grid do IXC (join server-side).
+  // Isso evita a fase pesada de lookup de contratos que estourava a CPU.
   const grid_param = JSON.stringify([
     { TB: "fn_areceber.data_vencimento", OP: ">=", P: from },
     { TB: "fn_areceber.data_vencimento", OP: "<=", P: to },
     { TB: "fn_areceber.status", OP: "=", P: "A" },
+    { TB: "cliente_contrato.status", OP: "=", P: "A" },
   ]);
   const rp = 1000;
   const titulos: any[] = [];
@@ -80,52 +83,9 @@ async function baseParaMes(from: string, to: string) {
     page++;
   }
 
-  const contratoEfetivo = (t: any): string => {
-    const c = String(t.id_contrato ?? "");
-    if (c && c !== "0") return c;
-    const a = String(t.id_contrato_avulso ?? "");
-    if (a && a !== "0") return a;
-    return "";
-  };
-
-  const contratoIds = Array.from(new Set(titulos.map(contratoEfetivo).filter(Boolean)));
-  const contratoStatus = new Map<string, string>();
-  const CHUNK = 100;
-  for (let i = 0; i < contratoIds.length; i += CHUNK) {
-    const chunk = contratoIds.slice(i, i + CHUNK);
-    const gp = JSON.stringify([{ TB: "cliente_contrato.id", OP: "IN", P: chunk.join(",") }]);
-    let cp = 1;
-    const seen = new Set<string>();
-    while (cp <= 20) {
-      const j = await ixcListar("/cliente_contrato", {
-        qtype: "cliente_contrato.id", query: "", session: "1",
-        sortname: "cliente_contrato.id", sortorder: "asc",
-        rp: "500", page: String(cp), grid_param: gp,
-      });
-      const regs: any[] = j?.registros ?? [];
-      for (const c of regs) { contratoStatus.set(String(c.id), String(c.status ?? "?")); seen.add(String(c.id)); }
-      if (regs.length < 500) break;
-      cp++;
-    }
-    const missing = chunk.filter((id) => !seen.has(id));
-    for (const id of missing) {
-      const j = await ixcListar("/cliente_contrato", {
-        qtype: "cliente_contrato.id", query: id, session: "1",
-        sortname: "cliente_contrato.id", sortorder: "asc",
-        rp: "10", page: "1",
-        grid_param: JSON.stringify([{ TB: "cliente_contrato.id", OP: "=", P: id }]),
-      });
-      const regs: any[] = j?.registros ?? [];
-      if (regs.length > 0) contratoStatus.set(String(regs[0].id), String(regs[0].status ?? "?"));
-    }
-  }
-
   let count = 0, valor = 0;
   const clientes = new Set<string>();
   for (const t of titulos) {
-    const ct = contratoEfetivo(t);
-    if (!ct) continue;
-    if (contratoStatus.get(ct) !== "A") continue;
     count++;
     if (t.id_cliente) clientes.add(String(t.id_cliente));
     const v = parseFloat(String(t.valor ?? "0").replace(",", "."));
