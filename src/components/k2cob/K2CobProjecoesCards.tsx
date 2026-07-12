@@ -136,11 +136,11 @@ export default function K2CobProjecoesCards() {
           tone="amber"
           mode="retido_vs_cancel"
           rows={nextRowsOverride}
-          loading={next.loading || inadTitulos.loading}
+          loading={next.loading || inadTitulos.loading || baselineStats.loading}
           canEdit={false}
           save={next.save}
           totalProj={nextTotalProjOverride}
-          totalReal={next.totals.real_retido}
+          totalReal={nextTotalRealOverride}
           unitLabel="títulos"
           onOpenInadimplencia={() => {
             setFilter({
