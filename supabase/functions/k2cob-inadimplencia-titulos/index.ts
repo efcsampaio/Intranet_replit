@@ -53,16 +53,16 @@ async function ixcListar(endpoint: string, body: Record<string, string>) {
   return JSON.parse(t);
 }
 
+const yieldToLoop = () => new Promise<void>((r) => setTimeout(r, 0));
+
 async function baseParaMes(from: string, to: string) {
-  // Filtramos contrato ativo DIRETO no grid do IXC (join server-side).
-  // Isso evita a fase pesada de lookup de contratos que estourava a CPU.
   const grid_param = JSON.stringify([
     { TB: "fn_areceber.data_vencimento", OP: ">=", P: from },
     { TB: "fn_areceber.data_vencimento", OP: "<=", P: to },
     { TB: "fn_areceber.status", OP: "=", P: "A" },
-    { TB: "cliente_contrato.status", OP: "=", P: "A" },
   ]);
-  const rp = 1000;
+  // rp menor => JSON.parse por chamada mais barato, melhor distribuição de CPU
+  const rp = 500;
   const titulos: any[] = [];
   let page = 1, total = Number.POSITIVE_INFINITY, pages = 0;
   while (titulos.length < total && pages < 200) {
@@ -77,15 +77,51 @@ async function baseParaMes(from: string, to: string) {
       total = Number.isFinite(t) && t > 0 ? t : regs.length;
     }
     if (regs.length === 0) break;
-    titulos.push(...regs);
+    // guarda apenas os campos que precisamos, libera o resto
+    for (const t of regs) {
+      titulos.push({
+        id_contrato: t.id_contrato,
+        id_contrato_avulso: t.id_contrato_avulso,
+        id_cliente: t.id_cliente,
+        valor: t.valor,
+      });
+    }
     pages++;
+    await yieldToLoop();
     if (regs.length < rp) break;
     page++;
+  }
+
+  const contratoEfetivo = (t: any): string => {
+    const c = String(t.id_contrato ?? "");
+    if (c && c !== "0") return c;
+    const a = String(t.id_contrato_avulso ?? "");
+    if (a && a !== "0") return a;
+    return "";
+  };
+
+  const contratoIds = Array.from(new Set(titulos.map(contratoEfetivo).filter(Boolean)));
+  const contratoStatus = new Map<string, string>();
+  const CHUNK = 100;
+  for (let i = 0; i < contratoIds.length; i += CHUNK) {
+    const chunk = contratoIds.slice(i, i + CHUNK);
+    const gp = JSON.stringify([{ TB: "cliente_contrato.id", OP: "IN", P: chunk.join(",") }]);
+    const j = await ixcListar("/cliente_contrato", {
+      qtype: "cliente_contrato.id", query: "", session: "1",
+      sortname: "cliente_contrato.id", sortorder: "asc",
+      rp: "500", page: "1", grid_param: gp,
+    });
+    const regs: any[] = j?.registros ?? [];
+    for (const c of regs) contratoStatus.set(String(c.id), String(c.status ?? "?"));
+    await yieldToLoop();
   }
 
   let count = 0, valor = 0;
   const clientes = new Set<string>();
   for (const t of titulos) {
+    const ct = contratoEfetivo(t);
+    if (!ct) continue;
+    if (contratoStatus.get(ct) !== "A") continue;
     count++;
     if (t.id_cliente) clientes.add(String(t.id_cliente));
     const v = parseFloat(String(t.valor ?? "0").replace(",", "."));
