@@ -169,6 +169,7 @@ function ProjecaoCard({
   totalReal: number;
   onOpenInadimplencia: () => void;
   headerExtra?: React.ReactNode;
+  unitLabel?: string;
 }) {
   const toneIcon =
     tone === "rose"
