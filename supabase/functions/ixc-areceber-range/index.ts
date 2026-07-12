@@ -14,6 +14,8 @@ Deno.serve(async (req) => {
   const grid_param = JSON.stringify([
     { TB: "fn_areceber.data_vencimento", OP: ">=", P: from },
     { TB: "fn_areceber.data_vencimento", OP: "<=", P: to },
+    { TB: "fn_areceber.status", OP: "=", P: "A" },
+    { TB: "cliente_contrato.status", OP: "=", P: "A" },
   ]);
 
   const clientes = new Set<string>();
