@@ -144,9 +144,14 @@ Deno.serve(async (req) => {
   for (const t of titulos) {
     const idContrato = String(t.id_contrato ?? "");
     const isAvulso = !idContrato || idContrato === "0";
+    // Filtro adicional: relatório IXC só considera títulos com boleto impresso/emitido
+    if (String(t.impresso ?? "") !== "S") {
+      dropByStatus["IMPRESSO_N"] = (dropByStatus["IMPRESSO_N"] ?? 0) + 1;
+      droppedIds.push(String(t.id));
+      continue;
+    }
     let cst: string;
     if (isAvulso) {
-      // avulso passa se cliente.ativo='S'
       const idCli = String(t.id_cliente ?? "");
       cst = clienteAtivo.get(idCli) === "S" ? "A" : `AVULSO_CLI_${clienteAtivo.get(idCli) ?? "?"}`;
     } else {
