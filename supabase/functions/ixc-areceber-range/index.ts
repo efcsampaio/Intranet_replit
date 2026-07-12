@@ -68,8 +68,15 @@ Deno.serve(async (req) => {
     page++;
   }
 
-  // Coleta contratos únicos (ignora id_contrato = 0, que representa título avulso sem contrato)
-  const contratoIds = Array.from(new Set(titulos.map((t) => String(t.id_contrato ?? "")).filter((id) => id && id !== "0")));
+  // Contrato efetivo do título = id_contrato ou id_contrato_avulso (0/empty = sem contrato)
+  const contratoEfetivo = (t: any): string => {
+    const c = String(t.id_contrato ?? "");
+    if (c && c !== "0") return c;
+    const a = String(t.id_contrato_avulso ?? "");
+    if (a && a !== "0") return a;
+    return "";
+  };
+  const contratoIds = Array.from(new Set(titulos.map(contratoEfetivo).filter(Boolean)));
   const contratoStatus = new Map<string, string>();
   const chunkSize = 100;
 
