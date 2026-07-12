@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
 
 export interface InadimplenciaTitulosResult {
   loading: boolean;
@@ -12,9 +11,9 @@ export interface InadimplenciaTitulosResult {
 }
 
 /**
- * Calcula a projeção de inadimplência (em títulos) para (ano, mes)
- * como base_do_mes(ano,mes) - base_do_mes_anterior, consultando o IXC.
- * A janela do mês respeita o rollover de fim de semana no dia 30/31.
+ * Projeção de inadimplência (títulos) do mês (ano,mes) segundo regra K2Cob:
+ *   base(mes) - base(mes-1), consultando IXC (fn_areceber status=A + contrato=A),
+ *   com janela do "mês IXC" respeitando rollover de fim de semana.
  */
 export function useK2CobInadimplenciaTitulos(ano: number, mes: number): InadimplenciaTitulosResult {
   const [state, setState] = useState<InadimplenciaTitulosResult>({
@@ -32,22 +31,15 @@ export function useK2CobInadimplenciaTitulos(ano: number, mes: number): Inadimpl
     (async () => {
       setState((s) => ({ ...s, loading: true }));
       try {
-        const { data, error } = await supabase.functions.invoke("k2cob-inadimplencia-titulos", {
-          body: null,
-          method: "GET" as any,
-          headers: {},
-          // supabase-js doesn't pass query params via invoke; fallback to fetch
-        } as any).catch(() => ({ data: null, error: new Error("invoke failed") } as any));
-
-        let payload: any = data;
-        if (!payload) {
-          const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/k2cob-inadimplencia-titulos?ano=${ano}&mes=${mes}`;
-          const r = await fetch(url, {
-            headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}` },
-          });
-          payload = await r.json();
+        const base = import.meta.env.VITE_SUPABASE_URL as string;
+        const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string;
+        const url = `${base}/functions/v1/k2cob-inadimplencia-titulos?ano=${ano}&mes=${mes}`;
+        const r = await fetch(url, { headers: { Authorization: `Bearer ${key}`, apikey: key } });
+        const payload = await r.json();
+        if (cancelled || !payload || payload.error) {
+          if (!cancelled) setState((s) => ({ ...s, loading: false }));
+          return;
         }
-        if (cancelled || !payload || payload.error) return;
         setState({
           loading: false,
           projecao_titulos: Number(payload.projecao_titulos ?? 0),
