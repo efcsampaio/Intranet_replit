@@ -108,12 +108,13 @@ export default function K2CobProjecoesCards() {
           icon={<CalendarClock className="h-4 w-4" />}
           tone="amber"
           mode="retido_vs_cancel"
-          rows={next.rows}
-          loading={next.loading}
+          rows={nextRowsOverride}
+          loading={next.loading || inadTitulos.loading}
           canEdit={false}
           save={next.save}
-          totalProj={next.totals.projetado_cancel}
+          totalProj={nextTotalProjOverride}
           totalReal={next.totals.real_retido}
+          unitLabel="títulos"
           onOpenInadimplencia={() => {
             setFilter({
               statusLabel: "bloqueio_auto",
