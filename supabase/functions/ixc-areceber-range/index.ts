@@ -71,30 +71,45 @@ Deno.serve(async (req) => {
   // Coleta contratos únicos (ignora id_contrato = 0, que representa título avulso sem contrato)
   const contratoIds = Array.from(new Set(titulos.map((t) => String(t.id_contrato ?? "")).filter((id) => id && id !== "0")));
   const contratoStatus = new Map<string, string>();
-  const chunkSize = 500;
-  for (let i = 0; i < contratoIds.length; i += chunkSize) {
-    const chunk = contratoIds.slice(i, i + chunkSize);
-    const gp = JSON.stringify([
-      { TB: "cliente_contrato.id", OP: "IN", P: chunk.join(",") },
-    ]);
+  const chunkSize = 100;
+
+  const fetchChunk = async (chunk: string[]) => {
+    const gp = JSON.stringify([{ TB: "cliente_contrato.id", OP: "IN", P: chunk.join(",") }]);
     let cp = 1;
+    const seen = new Set<string>();
     while (cp <= 20) {
       const j = await ixcListar(TOKEN, "/cliente_contrato", {
-        qtype: "cliente_contrato.id",
-        query: "",
-        session: "1",
-        sortname: "cliente_contrato.id",
-        sortorder: "asc",
-        rp: "1000",
-        page: String(cp),
-        grid_param: gp,
+        qtype: "cliente_contrato.id", query: "", session: "1",
+        sortname: "cliente_contrato.id", sortorder: "asc",
+        rp: "500", page: String(cp), grid_param: gp,
       });
       const regs: any[] = j?.registros ?? [];
-      for (const c of regs) contratoStatus.set(String(c.id), String(c.status ?? "?"));
-      if (regs.length < 1000) break;
+      for (const c of regs) { contratoStatus.set(String(c.id), String(c.status ?? "?")); seen.add(String(c.id)); }
+      if (regs.length < 500) break;
       cp++;
     }
+    return seen;
+  };
+
+  for (let i = 0; i < contratoIds.length; i += chunkSize) {
+    const chunk = contratoIds.slice(i, i + chunkSize);
+    let seen = await fetchChunk(chunk);
+    // Retry missing individually (IXC IN pode omitir alguns silenciosamente)
+    const missing = chunk.filter((id) => !seen.has(id));
+    for (const id of missing) {
+      const j = await ixcListar(TOKEN, "/cliente_contrato", {
+        qtype: "cliente_contrato.id", query: id, session: "1",
+        sortname: "cliente_contrato.id", sortorder: "asc",
+        rp: "10", page: "1",
+        grid_param: JSON.stringify([{ TB: "cliente_contrato.id", OP: "=", P: id }]),
+      });
+      const regs: any[] = j?.registros ?? [];
+      if (regs.length > 0) contratoStatus.set(String(regs[0].id), String(regs[0].status ?? "?"));
+      else contratoStatus.set(id, "NOTFOUND");
+    }
   }
+
+
 
   const clientes = new Set<string>();
   let count = 0;
