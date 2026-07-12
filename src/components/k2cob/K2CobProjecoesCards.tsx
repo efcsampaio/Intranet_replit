@@ -155,6 +155,7 @@ function ProjecaoCard({
   totalReal,
   onOpenInadimplencia,
   headerExtra,
+  unitLabel,
 }: {
   title: string;
   subtitle: string;
