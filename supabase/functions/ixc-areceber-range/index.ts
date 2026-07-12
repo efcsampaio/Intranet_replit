@@ -104,7 +104,9 @@ Deno.serve(async (req) => {
   const keptIds: string[] = [];
   for (const t of titulos) {
     const idContrato = String(t.id_contrato ?? "");
-    const cst = idContrato ? (contratoStatus.get(idContrato) ?? "MISSING") : "NO_CONTRACT";
+    // Título avulso (sem contrato) entra igual ao IXC
+    const isAvulso = !idContrato || idContrato === "0";
+    const cst = isAvulso ? "A" : (contratoStatus.get(idContrato) ?? "MISSING");
     if (cst !== "A") {
       dropByStatus[cst] = (dropByStatus[cst] ?? 0) + 1;
       droppedIds.push(String(t.id));
