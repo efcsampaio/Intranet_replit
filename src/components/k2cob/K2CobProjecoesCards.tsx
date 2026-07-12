@@ -42,23 +42,37 @@ export default function K2CobProjecoesCards() {
     return { ano: prevY, mes: prevM };
   })();
   const inadTitulos = useK2CobInadimplenciaTitulos(lastClosed.ano, lastClosed.mes);
+  const baselineStats = useK2CobInadimplenciaBaselineStats(lastClosed.ano, lastClosed.mes);
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  // Sobrescreve a linha de inadimplência do próximo mês para usar TÍTULOS a receber
-  // do IXC (regra: base(próximo mês) - base(mês atual) em fn_areceber com contrato ativo).
+  // Regra fixada com o time: `projetado − retidos = base atual (938)`.
+  //   base_atual (938) = base(junho fechado) − base(maio fechado), vinda do IXC (inadTitulos).
+  //   retidos = títulos da safra de junho já quitados desde o fechamento (baseline persistido).
+  //   projetado (01/07) = base_atual + retidos → invariante ao longo do mês.
+  const netDeltaAtual = inadTitulos.projecao_titulos; // 938
+  const retidosBaseline = baselineStats.retidos_titulos; // acumulado desde 30/06
+  const projetadoInicial = netDeltaAtual + retidosBaseline;
+
+  // Sobrescreve a linha de inadimplência do próximo mês:
+  //   projetado = projetadoInicial (fixo)
+  //   real_retido = retidosBaseline (cresce conforme quitações)
+  //   restante = projetado − real_retido = netDeltaAtual (938)
   const nextRowsOverride: ProjecaoRow[] = next.rows.map((r) =>
     r.fonte === "inadimplencia"
       ? {
           ...r,
-          projetado_cancel: inadTitulos.projecao_titulos,
-          projetado_retido: inadTitulos.projecao_titulos,
+          projetado_cancel: projetadoInicial,
+          projetado_retido: projetadoInicial,
+          real_retido: retidosBaseline,
+          auto: { ...r.auto, real_retido: true },
         }
       : r
   );
   const nextTotalProjOverride = nextRowsOverride.reduce((s, r) => s + r.projetado_cancel, 0);
+  const nextTotalRealOverride = nextRowsOverride.reduce((s, r) => s + r.real_retido, 0);
 
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
