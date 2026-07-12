@@ -103,16 +103,33 @@ Deno.serve(async (req) => {
       if (p) recentPhones.add(p);
     }
 
+    // 3.1) CPFs já clientes K2 (ativos ou históricos no IXC)
+    const cpfs = Array.from(new Set(
+      oppsArr.map((o: any) => String(o.cpf ?? "").replace(/\D+/g, "")).filter((c: string) => c.length >= 11)
+    ));
+    const clientCpfs = new Set<string>();
+    const CHUNK = 500;
+    for (let i = 0; i < cpfs.length; i += CHUNK) {
+      const slice = cpfs.slice(i, i + CHUNK);
+      const { data } = await admin.from("clientes_ixc").select("cnpj_cpf").in("cnpj_cpf", slice);
+      for (const c of (data ?? []) as any[]) {
+        const n = String(c.cnpj_cpf ?? "").replace(/\D+/g, "");
+        if (n) clientCpfs.add(n);
+      }
+    }
+
     // 4) filtra + dedup por telefone
     const seenPhone = new Set<string>();
     const filtered: any[] = [];
-    const stats = { total: oppsArr.length, sem_telefone: 0, telefone_invalido: 0, blacklist: 0, outreach_recente: 0, dup_telefone: 0, aceitos: 0 };
+    const stats = { total: oppsArr.length, sem_telefone: 0, telefone_invalido: 0, blacklist: 0, ja_cliente: 0, outreach_recente: 0, dup_telefone: 0, aceitos: 0 };
     for (const o of oppsArr) {
       const raw = o.whatsapp ?? o.telefone;
       if (!raw) { stats.sem_telefone++; continue; }
       if (!isValidPhone(raw)) { stats.telefone_invalido++; continue; }
       const p = normalizeBlacklistPhone(raw);
       if (bl.has({ phone: p })) { stats.blacklist++; continue; }
+      const cpfNorm = String(o.cpf ?? "").replace(/\D+/g, "");
+      if (cpfNorm && clientCpfs.has(cpfNorm)) { stats.ja_cliente++; continue; }
       if (recentPhones.has(p)) { stats.outreach_recente++; continue; }
       if (seenPhone.has(p)) { stats.dup_telefone++; continue; }
       seenPhone.add(p);
