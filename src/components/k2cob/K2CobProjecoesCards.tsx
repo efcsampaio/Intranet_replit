@@ -11,6 +11,7 @@ import {
   type ProjecaoFonte,
   type ProjecaoRow,
 } from "@/hooks/useK2CobProjecoes";
+import { useK2CobInadimplenciaTitulos } from "@/hooks/useK2CobInadimplenciaTitulos";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -27,10 +28,24 @@ const MES_LABELS = [
 export default function K2CobProjecoesCards() {
   const current = useK2CobProjecoes(0);
   const next = useK2CobProjecoes(1);
+  const inadTitulos = useK2CobInadimplenciaTitulos(next.ano, next.mes);
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "supervisor";
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+
+  // Sobrescreve a linha de inadimplência do próximo mês para usar TÍTULOS a receber
+  // do IXC (regra: base(próximo mês) - base(mês atual) em fn_areceber com contrato ativo).
+  const nextRowsOverride: ProjecaoRow[] = next.rows.map((r) =>
+    r.fonte === "inadimplencia"
+      ? {
+          ...r,
+          projetado_cancel: inadTitulos.projecao_titulos,
+          projetado_retido: inadTitulos.projecao_titulos,
+        }
+      : r
+  );
+  const nextTotalProjOverride = nextRowsOverride.reduce((s, r) => s + r.projetado_cancel, 0);
 
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
@@ -93,12 +108,13 @@ export default function K2CobProjecoesCards() {
           icon={<CalendarClock className="h-4 w-4" />}
           tone="amber"
           mode="retido_vs_cancel"
-          rows={next.rows}
-          loading={next.loading}
+          rows={nextRowsOverride}
+          loading={next.loading || inadTitulos.loading}
           canEdit={false}
           save={next.save}
-          totalProj={next.totals.projetado_cancel}
+          totalProj={nextTotalProjOverride}
           totalReal={next.totals.real_retido}
+          unitLabel="títulos"
           onOpenInadimplencia={() => {
             setFilter({
               statusLabel: "bloqueio_auto",
@@ -139,6 +155,7 @@ function ProjecaoCard({
   totalReal,
   onOpenInadimplencia,
   headerExtra,
+  unitLabel,
 }: {
   title: string;
   subtitle: string;
@@ -153,6 +170,7 @@ function ProjecaoCard({
   totalReal: number;
   onOpenInadimplencia: () => void;
   headerExtra?: React.ReactNode;
+  unitLabel?: string;
 }) {
   const toneIcon =
     tone === "rose"
@@ -193,9 +211,10 @@ function ProjecaoCard({
             <div className="text-base font-bold text-white">
               <span className={accentText}>{totalReal}</span>
               <span className="text-white/60"> / {totalProj}</span>
+              {unitLabel && <span className="text-white/50 text-xs font-medium ml-1">{unitLabel}</span>}
             </div>
             <div className="text-[11px] text-white/60 mt-0.5">
-              Total {totalSoma} · <span className={accentText}>{pctRetidoTotal.toFixed(1).replace(".", ",")}%</span> retido
+              Total {totalSoma}{unitLabel ? ` ${unitLabel}` : ""} · <span className={accentText}>{pctRetidoTotal.toFixed(1).replace(".", ",")}%</span> retido
             </div>
           </div>
         </div>
