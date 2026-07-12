@@ -68,8 +68,8 @@ Deno.serve(async (req) => {
     page++;
   }
 
-  // Coleta contratos únicos e obtém status de cada um
-  const contratoIds = Array.from(new Set(titulos.map((t) => String(t.id_contrato ?? "")).filter(Boolean)));
+  // Coleta contratos únicos (ignora id_contrato = 0, que representa título avulso sem contrato)
+  const contratoIds = Array.from(new Set(titulos.map((t) => String(t.id_contrato ?? "")).filter((id) => id && id !== "0")));
   const contratoStatus = new Map<string, string>();
   const chunkSize = 500;
   for (let i = 0; i < contratoIds.length; i += chunkSize) {
