@@ -222,7 +222,20 @@ Deno.serve(async (req) => {
       }
       item.titulo_id = tituloId;
 
-      const pix = await fetchPixCode(login.cookie, tituloId);
+      let pix = await fetchPixCode(login.cookie, tituloId);
+      // Reintento: outros jobs (auto-dispatch, prepare-pix) podem invalidar
+      // a sessão admin no meio do loop. Se cair a sessão, reloga e tenta.
+      let relogAttempts = 0;
+      while (!pix.ok && /sess/i.test(String(pix.error || "")) && relogAttempts < 3) {
+        relogAttempts++;
+        const relog = await adminLogin(ixcUser, ixcPass);
+        if (relog.ok) {
+          login.cookie = relog.cookie;
+          pix = await fetchPixCode(login.cookie, tituloId);
+        } else {
+          break;
+        }
+      }
       if (!pix.ok || !pix.code) {
         item.error = `pix_fetch:${pix.error}`;
         results.push(item);
