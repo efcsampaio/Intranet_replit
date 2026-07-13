@@ -48,41 +48,53 @@ export default function K2CobProjecoesCards() {
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  // Snapshot inicial do mês corrente para inadimplência (projeção "congelada" do dia 1º).
-  // O valor projetado deve ser ESTÁTICO ao longo do mês; a diferença entre esse projetado
-  // inicial e o valor dinâmico atual (RPC) representa quem já saiu da fila de risco = retido.
-  const [inadInicialAtual, setInadInicialAtual] = useState<number | null>(null);
+  // ─────────────────────────────────────────────────────────────────────────
+  // Card MÊS ATUAL – linha "Inadimplência"
+  // Regra oficial (safra M-2 do IXC):
+  //   - projetado (congelado no dia 1º do mês) = títulos em aberto AGORA na
+  //     janela IXC do mês M-2 (com rollover fim de semana), contrato ativo.
+  //     Persistido em `k2cob_projecoes_mensais` (fonte='inadimplencia').
+  //   - restante_atual = mesma query, mas recalculada ao vivo (cai conforme
+  //     clientes vão pagando).
+  //   - retido = projetado − restante_atual.
+  // Ex.: Julho/2026 usa safra Maio (01/05 → 01/06, com rollover). No dia 1º:
+  //   projetado = 295 títulos (foto do IXC). No dia 13: restante = 297 e
+  //   retido = 0 até que quitações comecem.
+  const safraAtual = (() => {
+    const m2 = current.mes - 2;
+    if (m2 >= 1) return { ano: current.ano, mes: m2 };
+    return { ano: current.ano - 1, mes: m2 + 12 };
+  })();
+  const safraTitulos = useK2CobInadimplenciaTitulos(safraAtual.ano, safraAtual.mes);
+  const restanteAtualSafra = safraTitulos.target?.titulos ?? 0;
+
+  // Projetado congelado – lido diretamente de k2cob_projecoes_mensais para
+  // ignorar o override "auto" que o hook aplica na inadimplência.
+  const [projetadoCongelado, setProjetadoCongelado] = useState<number | null>(null);
   useEffect(() => {
     let cancelled = false;
     (async () => {
       const { data } = await supabase
-        .from("k2cob_projecao_snapshots" as any)
+        .from("k2cob_projecoes_mensais" as any)
         .select("projetado_cancel")
         .eq("ano", current.ano)
         .eq("mes", current.mes)
         .eq("fonte", "inadimplencia")
-        .order("snapshot_date", { ascending: true })
-        .limit(1)
         .maybeSingle();
       if (cancelled) return;
       const v = Number((data as any)?.projetado_cancel ?? 0);
-      setInadInicialAtual(v > 0 ? v : null);
+      setProjetadoCongelado(v > 0 ? v : null);
     })();
     return () => { cancelled = true; };
   }, [current.ano, current.mes]);
 
-  // Regra fixada com o time: `projetado − retidos = base atual (938)`.
-  //   base_atual (938) = base(junho fechado) − base(maio fechado), vinda do IXC (inadTitulos).
-  //   retidos = títulos da safra de junho já quitados desde o fechamento (baseline persistido).
-  //   projetado (01/07) = base_atual + retidos → invariante ao longo do mês.
-  const netDeltaAtual = inadTitulos.projecao_titulos; // 938
-  const retidosBaseline = baselineStats.retidos_titulos; // acumulado desde 30/06
+  // ─────────────────────────────────────────────────────────────────────────
+  // Card PRÓXIMO MÊS – linha "Inadimplência" (mantém a lógica antiga:
+  // delta base(fechado)−base(fechado-1) + retidos do baseline persistido).
+  const netDeltaAtual = inadTitulos.projecao_titulos;
+  const retidosBaseline = baselineStats.retidos_titulos;
   const projetadoInicial = netDeltaAtual + retidosBaseline;
 
-  // Sobrescreve a linha de inadimplência do próximo mês:
-  //   projetado = projetadoInicial (fixo)
-  //   real_retido = retidosBaseline (cresce conforme quitações)
-  //   restante = projetado − real_retido = netDeltaAtual (938)
   const nextRowsOverride: ProjecaoRow[] = next.rows.map((r) =>
     r.fonte === "inadimplencia"
       ? {
@@ -97,12 +109,11 @@ export default function K2CobProjecoesCards() {
   const nextTotalProjOverride = nextRowsOverride.reduce((s, r) => s + r.projetado_cancel, 0);
   const nextTotalRealOverride = nextRowsOverride.reduce((s, r) => s + r.real_retido, 0);
 
-  // Override do mês corrente: inadimplência com projetado congelado (snapshot inicial)
-  // e "retidos" (real_cancel usado como retido visual) = projetadoInicial − projeção atual.
+  // Override do mês corrente aplicando projetado congelado + retido dinâmico.
   const currentRowsOverride: ProjecaoRow[] = current.rows.map((r) => {
-    if (r.fonte !== "inadimplencia" || inadInicialAtual == null) return r;
-    const projInicial = Math.max(inadInicialAtual, r.projetado_cancel);
-    const retido = Math.max(0, projInicial - r.projetado_cancel);
+    if (r.fonte !== "inadimplencia" || projetadoCongelado == null) return r;
+    const projInicial = projetadoCongelado;
+    const retido = Math.max(0, projInicial - restanteAtualSafra);
     return {
       ...r,
       projetado_cancel: projInicial,
