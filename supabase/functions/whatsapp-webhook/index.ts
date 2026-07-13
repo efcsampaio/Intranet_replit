@@ -695,12 +695,17 @@ Deno.serve(async (req) => {
     if (humanHandoff && conversationId && !atlasPilotLead?.id) {
       try {
         const since = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString();
-        const BOT_SOURCES = new Set([
-          "renovacao", "renovacao_ia", "renovacao_ia_72h",
-          "k2cob", "k2cob_auto_dispatch", "k2cob_batch_dispatch", "k2cob_resend",
-          "churn_campaign", "retencao_final",
-          "lembrete_d1", "lembrete_vencimento", "sorte_ultima_chamada",
-        ]);
+        const isBotSource = (src: string) => {
+          if (!src) return false;
+          if (src.startsWith("renovacao")) return true;
+          if (src.startsWith("k2cob")) return true;
+          if (src.startsWith("churn")) return true;
+          if (src.startsWith("retencao")) return true;
+          if (src.startsWith("lembrete")) return true;
+          if (src.startsWith("sorte")) return true;
+          if (src.startsWith("winback")) return true;
+          return false;
+        };
         const { data: recentOutbounds } = await admin
           .from("whatsapp_messages")
           .select("id, role, metadata, created_at")
@@ -716,7 +721,7 @@ Deno.serve(async (req) => {
           const src = String(r?.metadata?.source ?? "");
           const isOperator = r?.metadata?.operator === true || src === "operator" || src === "whatsapp_operator_send";
           if (isOperator && !operatorAt) operatorAt = r.created_at;
-          if (BOT_SOURCES.has(src) && r?.metadata?.template && !botTemplateAt) botTemplateAt = r.created_at;
+          if (isBotSource(src) && r?.metadata?.template && !botTemplateAt) botTemplateAt = r.created_at;
         }
         const botOpenedNewWindow = !!botTemplateAt && (!operatorAt || operatorAt < botTemplateAt);
         if (botOpenedNewWindow) {
