@@ -6955,7 +6955,13 @@ export type Database = {
         | "vence_90d"
         | "acima_90d"
         | "sem_vencimento"
-      renovacao_outreach_button: "presente" | "atendente" | "agora_nao"
+      renovacao_outreach_button:
+        | "presente"
+        | "atendente"
+        | "agora_nao"
+        | "assinar_agora"
+        | "recusa_presente"
+        | "renovou"
       renovacao_outreach_failure_category:
         | "phone_missing"
         | "phone_invalid"
@@ -7225,7 +7231,14 @@ export const Constants = {
         "acima_90d",
         "sem_vencimento",
       ],
-      renovacao_outreach_button: ["presente", "atendente", "agora_nao"],
+      renovacao_outreach_button: [
+        "presente",
+        "atendente",
+        "agora_nao",
+        "assinar_agora",
+        "recusa_presente",
+        "renovou",
+      ],
       renovacao_outreach_failure_category: [
         "phone_missing",
         "phone_invalid",
