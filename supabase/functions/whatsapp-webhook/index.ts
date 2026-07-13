@@ -4,7 +4,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance } from "../_shared/evolution.ts";
 import { getCloudCredentials, sendHandoffByContact } from "../_shared/whatsapp-cloud.ts";
-import { fetchPixDetailsFromEmv, fetchPixForContract, type PixResult } from "../_shared/ixc-pix.ts";
+import { fetchPixDetailsFromEmv, fetchPixForContract, fetchPixForTitle, type PixResult } from "../_shared/ixc-pix.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { isOptOutMessage, registerOptOut } from "../_shared/outbound-guard.ts";
 
@@ -1110,11 +1110,30 @@ Deno.serve(async (req) => {
             }
           } else {
             const ixcToken = Deno.env.get("DEVLEM1_API_TOKEN") || Deno.env.get("IXC_API_TOKEN") || Deno.env.get("IXC_TOKEN") || "";
+            const promisedTituloId = (alvo as any).pix_titulo_id
+              ? String((alvo as any).pix_titulo_id)
+              : "";
             try {
-              result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id);
+              // 1) Se o disparo do template gravou um pix_titulo_id, honra ELE
+              //    (consistência entre valor/venc do template e EMV entregue).
+              //    Se o título já foi baixado (status != 'A'), cai no fallback.
+              if (promisedTituloId) {
+                result = await fetchPixForTitle(ixcToken, promisedTituloId);
+                if (!result.ok && result.error === "titulo_not_open") {
+                  console.log("[webhook] pix_titulo_id promisso já baixado, fallback pro mais antigo", {
+                    phone,
+                    contract: (alvo as any).ixc_contract_id,
+                    titulo: promisedTituloId,
+                  });
+                  result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id);
+                }
+              } else {
+                result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id);
+              }
             } catch (e) {
               result = { ok: false, error: `ixc_exception:${(e as Error).message}` };
             }
+
             // Atualiza cache do alvo (popula em sucesso; registra erro em falha)
             try {
               await admin

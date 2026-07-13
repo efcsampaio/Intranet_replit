@@ -169,6 +169,87 @@ async function findOldestOpenTitle(apiToken: string, contractId: string) {
   return titulo;
 }
 
+// Busca um título específico por id. Retorna null se não existir.
+async function fetchTitleById(apiToken: string, tituloId: string) {
+  const grid = JSON.stringify([
+    { TB: "fn_areceber.id", OP: "=", P: tituloId },
+  ]);
+  const lista = await ixcPost(apiToken, "fn_areceber", {
+    qtype: "fn_areceber.id",
+    query: tituloId,
+    oper: "=",
+    page: "1",
+    rp: "1",
+    sortname: "fn_areceber.id",
+    sortorder: "asc",
+    grid_param: grid,
+  }, true);
+  return Array.isArray(lista?.registros) ? lista.registros[0] : null;
+}
+
+// Busca PIX para um TÍTULO específico (ex.: o pix_titulo_id gravado no alvo
+// no momento do disparo do template). Garante consistência entre o valor/venc
+// mostrado no template e o EMV entregue no clique.
+//
+// Se o título não estiver mais aberto (status != 'A') retorna
+// { ok:false, error:'titulo_not_open' } — o caller deve cair para fallback
+// em fetchPixForContract (mais antigo em aberto).
+export async function fetchPixForTitle(
+  apiToken: string,
+  tituloId: string | number,
+  opts?: { sessionCookie?: string },
+): Promise<PixResult> {
+  if (!apiToken) return { ok: false, error: "missing_ixc_token" };
+  const tid = String(tituloId ?? "").trim();
+  if (!tid) return { ok: false, error: "missing_titulo_id" };
+
+  let titulo: any;
+  try {
+    titulo = await fetchTitleById(apiToken, tid);
+  } catch (e) {
+    return { ok: false, error: `ixc_title_fetch:${(e as Error).message}` };
+  }
+  if (!titulo?.id) return { ok: false, error: "titulo_not_found" };
+  if (String(titulo.status).toUpperCase() !== "A") {
+    return { ok: false, tituloId: tid, error: "titulo_not_open" };
+  }
+
+  const valorTitulo = fmtMoney(titulo.valor_aberto || titulo.valor);
+  const vencimentoTitulo = fmtDate(titulo.data_vencimento);
+
+  let cookie = opts?.sessionCookie ?? "";
+  if (!cookie) {
+    const user = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+    const pass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+    if (!user || !pass) {
+      return { ok: false, valor: valorTitulo, vencimento: vencimentoTitulo, tituloId: tid, error: "missing_ixc_admin_credentials" };
+    }
+    const login = await adminLogin(user, pass);
+    if (!login.ok) {
+      return { ok: false, valor: valorTitulo, vencimento: vencimentoTitulo, tituloId: tid, error: `ixc_login:${login.error || "fail"}` };
+    }
+    cookie = login.cookie;
+  }
+
+  const pix = await fetchPixCodeViaSession(cookie, tid);
+  if (!pix.ok || !pix.code) {
+    return { ok: false, valor: valorTitulo, vencimento: vencimentoTitulo, tituloId: tid, error: pix.error || "pix_session_fail" };
+  }
+  const pixDetails: Partial<PixResult> = await fetchPixDetailsFromEmv(pix.code).catch(() => ({}));
+  return {
+    ok: true,
+    code: pix.code,
+    valor: pixDetails.valor ?? valorTitulo,
+    valorOriginal: pixDetails.valorOriginal ?? valorTitulo,
+    multa: pixDetails.multa,
+    juros: pixDetails.juros,
+    vencimento: pixDetails.vencimento ?? vencimentoTitulo,
+    tituloId: tid,
+  };
+}
+
+
+
 // Busca PIX para um contrato. Estratégia:
 //   1) Lista a parcela mais antiga em aberto via webservice (Basic apiToken).
 //   2) Recupera o EMV chamando o MESMO endpoint do botão "Copiar PIX" do
