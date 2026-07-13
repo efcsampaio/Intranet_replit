@@ -39,3 +39,6 @@ verify_jwt = false
 [functions.lembrete-vencimento-diag]
 verify_jwt = false
 
+[functions.k2cob-lembrete-suave-backfill]
+verify_jwt = false
+
