@@ -13,7 +13,8 @@ const corsHeaders = {
 };
 
 const NAPS = ["3704", "3708", "3711", "3713", "3714", "3720", "3721", "3724"];
-const MAX_LEADS = 100;
+const DEFAULT_MAX_LEADS = 100;
+const HARD_CAP_MAX_LEADS = 200;
 
 const TEMPLATES: Array<{ id: string; meta_name: string }> = [
   { id: "08ea5bda-bccd-460b-9101-4260ca07ab8e", meta_name: "e_desperta_curiosidade" },
