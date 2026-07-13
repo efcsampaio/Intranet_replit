@@ -81,17 +81,27 @@ export default function Assinatura72hPilotCard() {
     return () => { cancelled = true; };
   }, [open]);
 
+  // "Renovado" atribuível ao piloto = renovação efetivada no IXC APÓS o disparo do template.
+  // status_negociacao='renovado' sozinho não serve, pois muitos contratos já constavam como
+  // renovados por eventos antigos do IXC antes do disparo.
+  const isAttributableRenovado = (r: MergedLead): boolean => {
+    if (r.contrato?.status_negociacao !== "renovado") return false;
+    const efet = r.contrato?.data_renovacao_efetiva;
+    if (!efet) return false;
+    return new Date(efet).getTime() >= new Date(r.sent_at).getTime();
+  };
+
   const stats = useMemo(() => {
     const total = rows.length;
-    const renovados = rows.filter((r) => r.contrato?.status_negociacao === "renovado").length;
+    const renovados = rows.filter(isAttributableRenovado).length;
     const recusas = rows.filter((r) => r.button_clicked === "recusa_presente" || r.contrato?.assinatura_recusada_at).length;
-    const emNegociacao = rows.filter((r) => r.button_clicked === "assinar_agora" && r.contrato?.status_negociacao !== "renovado").length;
+    const emNegociacao = rows.filter((r) => r.button_clicked === "assinar_agora" && !isAttributableRenovado(r)).length;
     const semResposta = rows.filter((r) => !r.button_clicked && !r.replied_at).length;
     return { total, renovados, recusas, emNegociacao, semResposta };
   }, [rows]);
 
   const statusBadge = (r: MergedLead) => {
-    if (r.contrato?.status_negociacao === "renovado") {
+    if (isAttributableRenovado(r)) {
       return <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30">Renovado</Badge>;
     }
     if (r.button_clicked === "recusa_presente" || r.contrato?.assinatura_recusada_at) {
