@@ -389,6 +389,10 @@ Deno.serve(async (req) => {
         .in("ixc_contrato_id", ids);
       renewedMarked = markCount ?? 0;
 
+      // Rebaixa apenas contratos que NÃO estão em AA (Aguardando Assinatura)
+      // e que NÃO têm data_renovacao_efetiva recente — evita apagar renovações
+      // marcadas por outras origens (webhook WhatsApp, renovacao-check-renewals,
+      // pilotos Cecília 72h+) enquanto o IXC ainda não confirmou status_internet.
       const notIn = `(${ids.map((id) => `"${String(id).replace(/"/g, "")}"`).join(",")})`;
       const { count: demoteCount } = await admin
         .from("contratos_renovacao")
@@ -396,6 +400,8 @@ Deno.serve(async (req) => {
         .eq("status_negociacao", "renovado")
         .gte("data_renovacao_ixc", dataInicioRenov)
         .lte("data_renovacao_ixc", dataFimRenov)
+        .neq("status_internet", "AA")
+        .is("data_renovacao_efetiva", null)
         .not("ixc_contrato_id", "in", notIn);
       staleDemoted = demoteCount ?? 0;
     }
