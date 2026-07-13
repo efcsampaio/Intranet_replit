@@ -344,10 +344,14 @@ Deno.serve(async (req) => {
           && String(base.data_renovacao_ixc) <= dataFimRenov;
         const qualifiesRenovado = inPeriod && RENOV_STATUS_OK.has(String(base.status_internet ?? ""));
         if (mode === "renovados_periodo") {
-          row.status_negociacao = qualifiesRenovado ? "renovado" : "em_negociacao";
-          if (qualifiesRenovado && base.ixc_contrato_id) {
-            renovadosPeriodoIds.add(base.ixc_contrato_id);
+          if (qualifiesRenovado) {
+            row.status_negociacao = "renovado";
+            if (base.ixc_contrato_id) renovadosPeriodoIds.add(base.ixc_contrato_id);
           }
+          // Nunca rebaixa aqui: contratos em AA ou marcados renovado por outra
+          // origem (webhook/pilotos) mantêm status_negociacao existente.
+          // O rebaixamento seletivo acontece no bloco abaixo, respeitando AA
+          // e data_renovacao_efetiva.
         } else if (qualifiesRenovado) {
           // delta/manual: promove para 'renovado' quando qualifica; nunca rebaixa aqui.
           row.status_negociacao = "renovado";
