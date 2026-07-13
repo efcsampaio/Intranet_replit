@@ -1525,7 +1525,11 @@ Deno.serve(async (req) => {
     try {
       const rawNormA = text.trim().toLowerCase();
       const isAssinarAgora = /(assinar\s*agora|✍️?\s*assinar|quero\s*assinar|vou\s*assinar)/.test(rawNormA);
-      const isRecusaPresente = /(n[aã]o\s*quero\s*o?\s*presente|n[aã]o\s*quero\s*presente|recusar\s*presente|dispenso\s*o?\s*presente|n[aã]o\s*aceito\s*o?\s*presente)/.test(rawNormA);
+      // Recusa: cobre botão ("Não quero o presente") + texto livre.
+      // Ex.: "não vou assinar", "não quero mais megas", "não quero contrato",
+      // "não quero renovar", "não quero assinar", "não me interessa esse presente".
+      const isRecusaPresente = /(n[aã]o\s*quero\s*o?\s*presente|n[aã]o\s*quero\s*presente|recusar?\s*(o\s*)?presente|dispenso\s*o?\s*presente|n[aã]o\s*aceito\s*o?\s*presente|n[aã]o\s*(vou|quero|desejo|pretendo|posso)\s*assinar|n[aã]o\s*quero\s*(mais\s*)?(megas?|mais\s*mega|internet\s*mais\s*r[aá]pida|upgrade|mudar\s*(de\s*)?plano|contrato|renovar|mais\s*um\s*ano|fidelidade)|n[aã]o\s*me\s*interessa\s*(esse|o)?\s*presente|n[aã]o\s*quero\s*ganhar\s*(o\s*)?presente)/.test(rawNormA);
+
 
       if (isAssinarAgora || isRecusaPresente) {
         const phoneVariants = Array.from(new Set([phone, phone.replace(/^55/, ""), `55${phone.replace(/^55/, "")}`]));
