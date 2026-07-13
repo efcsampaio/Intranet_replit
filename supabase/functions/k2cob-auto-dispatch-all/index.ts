@@ -30,6 +30,7 @@ const corsHeaders = {
 type BucketKey =
   | "atr_ate_7"
   | "atr_7_10"
+  | "bloq_ate_10"
   | "bloq_11_20"
   | "bloq_21_30"
   | "bloq_31_60"
@@ -38,6 +39,7 @@ type BucketKey =
 const BUCKET_ORDER: BucketKey[] = [
   "atr_ate_7",
   "atr_7_10",
+  "bloq_ate_10",
   "bloq_11_20",
   "bloq_21_30",
   "bloq_31_60",
@@ -48,10 +50,13 @@ const BUCKET_RULES: Record<
   BucketKey,
   { status: "em_atraso" | "bloqueio_auto"; min?: number; max?: number; defaultTemplate?: string }
 > = {
-  // atr_ate_7: range alargado p/ contemplar D+1..D+7 — pickTemplate decide o template certo
-  // (lembrete em D+1/D+2 e aviso 1 dia antes do bloqueio, com regra de fim de semana).
-  atr_ate_7:    { status: "em_atraso",     min: 1,  max: 7 },
-  atr_7_10:     { status: "em_atraso",     min: 8,  max: 10, defaultTemplate: "k2cob_corte_d7" },
+  // Card "Em atraso · até 5 dias": só k2cob_lembrete_suave_d2, disparado EXATAMENTE em D+1.
+  atr_ate_7:    { status: "em_atraso",     min: 1,  max: 5 },
+  // Card "Em atraso · 6 dias (Pré bloqueio)": k2cob_aviso_corte_d6, 1 dia útil antes do bloqueio.
+  // Range 6..8 acomoda quando o bloqueio é adiado por fim de semana (picker decide o dia exato).
+  atr_7_10:     { status: "em_atraso",     min: 6,  max: 8 },
+  // Card "Bloqueio automático · 7 a 10 dias": k2cob_corte_d7 no dia do bloqueio.
+  bloq_ate_10:  { status: "bloqueio_auto", max: 40, defaultTemplate: "k2cob_corte_d7" },
   bloq_11_20:   { status: "bloqueio_auto", min: 41, max: 50, defaultTemplate: "k2cob_reengajamento_d11" },
   bloq_21_30:   { status: "bloqueio_auto", min: 51, max: 60, defaultTemplate: "k2cob_retencao_d21" },
   bloq_31_60:   { status: "bloqueio_auto", min: 61, max: 90 },
@@ -111,19 +116,23 @@ function parseVencimento(v: string | null | undefined): Date | null {
  *  Só existem DOIS disparos nesse bucket. Qualquer outro dia dentro de D+1..D+7
  *  fica em silêncio (sem fallback), a pedido do time de cobrança.
  *
- *  - k2cob_lembrete_suave_d2: enviar EXATAMENTE em D+1 do vencimento.
- *  - k2cob_aviso_corte_d6: enviar EXATAMENTE 1 dia útil antes do bloqueio.
+ *  - k2cob_lembrete_suave_d2 (bucket atr_ate_7): enviar EXATAMENTE em D+1 do vencimento.
+ *  - k2cob_aviso_corte_d6 (bucket atr_7_10): enviar EXATAMENTE 1 dia útil antes do bloqueio.
  *      Bloqueio no IXC: D+7 do vencimento; se cair sáb/dom, o IXC posterga
  *      para o próximo dia útil. Aviso = bloqueio - 1; se aviso cair em
  *      domingo, antecipa para sábado (WhatsApp continua ativo no sábado).
  */
-function pickAtrAte7Template(vencimento: string | null | undefined, today: Date): string | null {
+function pickLembreteD2(vencimento: string | null | undefined, today: Date): string | null {
   const venc = parseVencimento(vencimento);
   if (!venc) return null;
   const dias = Math.floor((today.getTime() - venc.getTime()) / 86400000);
-
   if (dias === 1) return "k2cob_lembrete_suave_d2";
+  return null;
+}
 
+function pickAvisoCorteD6(vencimento: string | null | undefined, today: Date): string | null {
+  const venc = parseVencimento(vencimento);
+  if (!venc) return null;
   // Bloqueio efetivo: D+7 do vencimento, adiado para segunda se cair no fim de semana.
   let block = addDaysUTC(venc, 7);
   while (dowUTC(block) === 0 || dowUTC(block) === 6) block = addDaysUTC(block, 1);
@@ -141,7 +150,8 @@ function pickTemplate(
   vencimento: string | null | undefined,
   today: Date,
 ): string | null {
-  if (bucket === "atr_ate_7") return pickAtrAte7Template(vencimento, today);
+  if (bucket === "atr_ate_7") return pickLembreteD2(vencimento, today);
+  if (bucket === "atr_7_10") return pickAvisoCorteD6(vencimento, today);
   // 61+ dias sempre usa o template d61 — o d31 falava "há mais de um mês" e
   // era enviado erroneamente para clientes com 2 meses reais em aberto.
   if (bucket === "bloq_31_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
@@ -444,40 +454,17 @@ Deno.serve(async (req) => {
     const summary: Record<string, any> = {};
     let totalSent = 0, totalSkipped = 0, totalErrors = 0;
 
-    // PRIORIDADE: no dia do aviso_corte_d6 (atr_ate_7), gastamos o cap do
-    // bucket primeiro com o aviso. O lembrete_d2 só consome o restante.
-    // Aviso só vai para um subconjunto pequeno (vencimentos cujo notice é hoje),
-    // então a sobra vira lembrete normalmente.
-    const aviso = await dispatchBucket(
-      admin, creds, "atr_ate_7",
-      Math.max(0, Math.min(50, Number(perRound["atr_ate_7"] ?? 0))),
-      cooldownDays,
-      "k2cob_aviso_corte_d6",
-    );
-
+    // aviso_corte_d6 agora vive no bucket atr_7_10 (card "6 dias · Pré bloqueio"),
+    // então cada bucket usa seu próprio cap sem compartilhar limite.
     for (const bucket of BUCKET_ORDER) {
-      const baseLimit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
-      const limit = bucket === "atr_ate_7" ? Math.max(0, baseLimit - aviso.sent) : baseLimit;
-      if (limit === 0 && bucket !== "atr_ate_7") {
+      const limit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
+      if (limit === 0) {
         summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 };
         continue;
       }
       const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays);
-      if (bucket === "atr_ate_7") {
-        summary[bucket] = {
-          sent: r.sent + aviso.sent,
-          skipped: r.skipped + aviso.skipped,
-          errors: r.errors + aviso.errors,
-          limit: baseLimit,
-          priority_aviso_d6: aviso,
-        };
-        totalSent += r.sent + aviso.sent;
-        totalSkipped += r.skipped + aviso.skipped;
-        totalErrors += r.errors + aviso.errors;
-      } else {
-        summary[bucket] = { ...r, limit };
-        totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
-      }
+      summary[bucket] = { ...r, limit };
+      totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
     }
 
 
