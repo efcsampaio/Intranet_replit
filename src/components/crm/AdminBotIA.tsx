@@ -26,6 +26,7 @@ import { KpiCard } from "./KpiCard";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import ReactMarkdown from "react-markdown";
+import { ChatDayDivider } from "@/components/chat/ChatDayDivider";
 
 interface AIConfig {
   id: string;
