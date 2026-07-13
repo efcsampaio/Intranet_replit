@@ -30,6 +30,7 @@ const corsHeaders = {
 type BucketKey =
   | "atr_ate_7"
   | "atr_7_10"
+  | "bloq_ate_10"
   | "bloq_11_20"
   | "bloq_21_30"
   | "bloq_31_60"
@@ -38,6 +39,7 @@ type BucketKey =
 const BUCKET_ORDER: BucketKey[] = [
   "atr_ate_7",
   "atr_7_10",
+  "bloq_ate_10",
   "bloq_11_20",
   "bloq_21_30",
   "bloq_31_60",
@@ -48,10 +50,13 @@ const BUCKET_RULES: Record<
   BucketKey,
   { status: "em_atraso" | "bloqueio_auto"; min?: number; max?: number; defaultTemplate?: string }
 > = {
-  // atr_ate_7: range alargado p/ contemplar D+1..D+7 — pickTemplate decide o template certo
-  // (lembrete em D+1/D+2 e aviso 1 dia antes do bloqueio, com regra de fim de semana).
-  atr_ate_7:    { status: "em_atraso",     min: 1,  max: 7 },
-  atr_7_10:     { status: "em_atraso",     min: 8,  max: 10, defaultTemplate: "k2cob_corte_d7" },
+  // Card "Em atraso · até 5 dias": só k2cob_lembrete_suave_d2, disparado EXATAMENTE em D+1.
+  atr_ate_7:    { status: "em_atraso",     min: 1,  max: 5 },
+  // Card "Em atraso · 6 dias (Pré bloqueio)": k2cob_aviso_corte_d6, 1 dia útil antes do bloqueio.
+  // Range 6..8 acomoda quando o bloqueio é adiado por fim de semana (picker decide o dia exato).
+  atr_7_10:     { status: "em_atraso",     min: 6,  max: 8 },
+  // Card "Bloqueio automático · 7 a 10 dias": k2cob_corte_d7 no dia do bloqueio.
+  bloq_ate_10:  { status: "bloqueio_auto", max: 40, defaultTemplate: "k2cob_corte_d7" },
   bloq_11_20:   { status: "bloqueio_auto", min: 41, max: 50, defaultTemplate: "k2cob_reengajamento_d11" },
   bloq_21_30:   { status: "bloqueio_auto", min: 51, max: 60, defaultTemplate: "k2cob_retencao_d21" },
   bloq_31_60:   { status: "bloqueio_auto", min: 61, max: 90 },
