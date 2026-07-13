@@ -97,6 +97,23 @@ export default function K2CobProjecoesCards() {
   const nextTotalProjOverride = nextRowsOverride.reduce((s, r) => s + r.projetado_cancel, 0);
   const nextTotalRealOverride = nextRowsOverride.reduce((s, r) => s + r.real_retido, 0);
 
+  // Override do mês corrente: inadimplência com projetado congelado (snapshot inicial)
+  // e "retidos" (real_cancel usado como retido visual) = projetadoInicial − projeção atual.
+  const currentRowsOverride: ProjecaoRow[] = current.rows.map((r) => {
+    if (r.fonte !== "inadimplencia" || inadInicialAtual == null) return r;
+    const projInicial = Math.max(inadInicialAtual, r.projetado_cancel);
+    const retido = Math.max(0, projInicial - r.projetado_cancel);
+    return {
+      ...r,
+      projetado_cancel: projInicial,
+      projetado_retido: projInicial,
+      real_cancel: retido,
+      auto: { ...r.auto, real_cancel: true, projetado_cancel: true, projetado_retido: true },
+    };
+  });
+  const currentTotalProjOverride = currentRowsOverride.reduce((s, r) => s + r.projetado_cancel, 0);
+  const currentTotalRealOverride = currentRowsOverride.reduce((s, r) => s + r.real_cancel, 0);
+
   const openInadimplencia = (mode: Mode) => {
     if (mode === "cancel") {
       setFilter({
