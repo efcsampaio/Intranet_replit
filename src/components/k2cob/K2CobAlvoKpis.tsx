@@ -82,36 +82,37 @@ export default function K2CobAlvoKpis() {
 
         buckets={[
           {
-            label: "Até 6 dias",
+            label: "Até 5 dias",
             bucketKey: "atr_ate_7",
             data: stats?.atr_ate_7,
-            hint: "Antes do bloqueio",
+            hint: "Clientes em atraso até 5 dias do vencimento",
             template: "k2cob_lembrete_suave_d2 + k2cob_aviso_corte_d6",
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
-                maxDias: 6,
-                title: "Em atraso · até 6 dias",
-                hint: "Antes do bloqueio",
+                maxDias: 5,
+                title: "Em atraso · até 5 dias",
+                hint: "Clientes em atraso até 5 dias do vencimento",
                 bucketKey: "atr_ate_7",
               }),
           },
           {
-            label: "7 a 10 dias",
+            label: "6 dias (Pré bloqueio)",
             bucketKey: "atr_7_10",
             data: stats?.atr_7_10,
-            hint: "Janela final antes do bloqueio do IXC",
+            hint: "Um dia antes do bloqueio do IXC",
             template: "k2cob_corte_d7",
             onClick: () =>
               openFilter({
                 statusLabel: "em_atraso",
-                minDias: 7,
-                maxDias: 10,
-                title: "Em atraso · 7 a 10 dias",
-                hint: "Janela final antes do bloqueio do IXC",
+                minDias: 6,
+                maxDias: 6,
+                title: "Em atraso · 6 dias (Pré bloqueio)",
+                hint: "Um dia antes do bloqueio do IXC",
                 bucketKey: "atr_7_10",
               }),
           },
+
           {
             label: "Atraso longo · sem bloqueio",
             data: stats?.atr_longo_sem_bloq,
@@ -161,20 +162,21 @@ export default function K2CobAlvoKpis() {
         }
         buckets={[
           {
-            label: "Até 10 dias",
+            label: "7 a 10 dias",
             bucketKey: "bloq_ate_10",
             data: stats?.bloq_ate_10,
-            hint: "Desbloqueio de confiança (janela de 3 dias)",
+            hint: "Clientes já bloqueados",
             template: "k2cob_corte_d7",
             onClick: () =>
               openFilter({
                 statusLabel: "bloqueio_auto",
                 maxDias: 40,
-                title: "Bloqueio automático · até 10 dias",
-                hint: "Desbloqueio de confiança (janela de 3 dias)",
+                title: "Bloqueio automático · 7 a 10 dias",
+                hint: "Clientes já bloqueados",
                 bucketKey: "bloq_ate_10",
               }),
           },
+
           {
             label: "11 a 20 dias",
             bucketKey: "bloq_11_20",
