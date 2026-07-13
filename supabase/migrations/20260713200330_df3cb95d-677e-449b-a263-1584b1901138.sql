@@ -1,0 +1,1 @@
+UPDATE public.k2cob_auto_dispatch_config SET per_round = per_round || '{"bloq_ate_10":30}'::jsonb;
