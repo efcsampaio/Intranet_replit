@@ -359,36 +359,39 @@ export default function ConversaModal({ open, onOpenChange, phone, clientName, r
             </div>
           )}
           {!loading &&
-            messages.map((m) => {
+            messages.map((m, idx) => {
               const isUser = m.role === "user" || m.role === "client";
+              const prev = idx > 0 ? messages[idx - 1] : null;
               return (
-                <div
-                  key={m.id}
-                  className={`flex gap-2 ${isUser ? "justify-start" : "justify-end"}`}
-                >
-                  {isUser && (
-                    <div className="h-7 w-7 shrink-0 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center">
-                      <User className="h-3.5 w-3.5 text-slate-300" />
-                    </div>
-                  )}
+                <div key={m.id}>
+                  <ChatDayDivider currentIso={m.created_at} previousIso={prev?.created_at} />
                   <div
-                    className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
-                      isUser
-                        ? "bg-slate-800/80 border border-white/10 text-slate-100"
-                        : "bg-k2-cyan/15 border border-k2-cyan/30 text-slate-50"
-                    }`}
+                    className={`flex gap-2 ${isUser ? "justify-start" : "justify-end"}`}
                   >
-                    <div>{renderTemplatePreview(m.content)}</div>
-                    <div className="text-[10px] text-slate-400 mt-1 flex gap-2">
-                      <span>{fmt(m.created_at)}</span>
-                      {m.status && <span>· {m.status}</span>}
+                    {isUser && (
+                      <div className="h-7 w-7 shrink-0 rounded-full bg-slate-800 border border-white/10 flex items-center justify-center">
+                        <User className="h-3.5 w-3.5 text-slate-300" />
+                      </div>
+                    )}
+                    <div
+                      className={`max-w-[75%] rounded-2xl px-3 py-2 text-sm whitespace-pre-wrap break-words ${
+                        isUser
+                          ? "bg-slate-800/80 border border-white/10 text-slate-100"
+                          : "bg-k2-cyan/15 border border-k2-cyan/30 text-slate-50"
+                      }`}
+                    >
+                      <div>{renderTemplatePreview(m.content)}</div>
+                      <div className="text-[10px] text-slate-400 mt-1 flex gap-2">
+                        <span>{fmt(m.created_at)}</span>
+                        {m.status && <span>· {m.status}</span>}
+                      </div>
                     </div>
+                    {!isUser && (
+                      <div className="h-7 w-7 shrink-0 rounded-full bg-k2-cyan/20 border border-k2-cyan/30 flex items-center justify-center">
+                        <Bot className="h-3.5 w-3.5 text-k2-cyan" />
+                      </div>
+                    )}
                   </div>
-                  {!isUser && (
-                    <div className="h-7 w-7 shrink-0 rounded-full bg-k2-cyan/20 border border-k2-cyan/30 flex items-center justify-center">
-                      <Bot className="h-3.5 w-3.5 text-k2-cyan" />
-                    </div>
-                  )}
                 </div>
               );
             })}
