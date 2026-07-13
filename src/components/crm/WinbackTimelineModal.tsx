@@ -438,6 +438,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                         <MarketingAttachment url={attach.url} label={attach.label} />
                       )}
                     </div>
+                    </div>
                   </div>
                 );
               })}
