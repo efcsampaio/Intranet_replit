@@ -170,6 +170,7 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const dryRun = !!body?.dry_run;
+    const convIds: string[] = Array.isArray(body?.conversation_ids) ? body.conversation_ids : [];
 
     // 1) login IXC admin (uma vez só)
     const login = await adminLogin(ixcUser, ixcPass);
@@ -179,13 +180,18 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 2) busca alvos do piloto em aguardando_pagamento
-    const { data: convs, error: qErr } = await admin
+    // 2) busca alvos: por conversation_ids explícito OU piloto em aguardando_pagamento
+    let convQ = admin
       .from("k2cob_conversations")
-      .select("id, phone, client_name, ixc_contract_id, status, origem")
-      .eq("origem", "disparo_template_auto_pilot")
-      .eq("status", "aguardando_pagamento")
-      .order("created_at", { ascending: true });
+      .select("id, phone, client_name, ixc_contract_id, status, origem");
+    if (convIds.length) {
+      convQ = convQ.in("id", convIds);
+    } else {
+      convQ = convQ
+        .eq("origem", "disparo_template_auto_pilot")
+        .eq("status", "aguardando_pagamento");
+    }
+    const { data: convs, error: qErr } = await convQ.order("created_at", { ascending: true });
     if (qErr) {
       return new Response(JSON.stringify({ error: "query_failed", details: qErr.message }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -216,7 +222,20 @@ Deno.serve(async (req) => {
       }
       item.titulo_id = tituloId;
 
-      const pix = await fetchPixCode(login.cookie, tituloId);
+      let pix = await fetchPixCode(login.cookie, tituloId);
+      // Reintento: outros jobs (auto-dispatch, prepare-pix) podem invalidar
+      // a sessão admin no meio do loop. Se cair a sessão, reloga e tenta.
+      let relogAttempts = 0;
+      while (!pix.ok && /sess/i.test(String(pix.error || "")) && relogAttempts < 3) {
+        relogAttempts++;
+        const relog = await adminLogin(ixcUser, ixcPass);
+        if (relog.ok) {
+          login.cookie = relog.cookie;
+          pix = await fetchPixCode(login.cookie, tituloId);
+        } else {
+          break;
+        }
+      }
       if (!pix.ok || !pix.code) {
         item.error = `pix_fetch:${pix.error}`;
         results.push(item);
