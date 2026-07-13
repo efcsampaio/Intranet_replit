@@ -686,6 +686,54 @@ Deno.serve(async (req) => {
         .eq("id", conversationId);
     }
 
+    // === Regra: nova janela Meta iniciada por template de bot invalida human_handoff legado ===
+    // Se nas últimas 30h um template automático (renovacao / k2cob / churn / retencao_final /
+    // lembrete_*) foi disparado no telefone E nenhum operador humano enviou nada depois,
+    // trata como "novo contato" — a IA da persona correta responde, mesmo que a conversa
+    // tenha human_handoff=true herdado de atendimento antigo. Isso evita clientes caírem
+    // direto na fila humana só porque foram atendidos manualmente semanas atrás.
+    if (humanHandoff && conversationId && !atlasPilotLead?.id) {
+      try {
+        const since = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString();
+        const BOT_SOURCES = new Set([
+          "renovacao", "renovacao_ia", "renovacao_ia_72h",
+          "k2cob", "k2cob_auto_dispatch", "k2cob_batch_dispatch", "k2cob_resend",
+          "churn_campaign", "retencao_final",
+          "lembrete_d1", "lembrete_vencimento", "sorte_ultima_chamada",
+        ]);
+        const { data: recentOutbounds } = await admin
+          .from("whatsapp_messages")
+          .select("id, role, metadata, created_at")
+          .eq("conversation_id", conversationId)
+          .eq("role", "assistant")
+          .gte("created_at", since)
+          .order("created_at", { ascending: false })
+          .limit(10);
+        const rows = (recentOutbounds ?? []) as Array<{ metadata: any; created_at: string }>;
+        let botTemplateAt: string | null = null;
+        let operatorAt: string | null = null;
+        for (const r of rows) {
+          const src = String(r?.metadata?.source ?? "");
+          const isOperator = r?.metadata?.operator === true || src === "operator" || src === "whatsapp_operator_send";
+          if (isOperator && !operatorAt) operatorAt = r.created_at;
+          if (BOT_SOURCES.has(src) && r?.metadata?.template && !botTemplateAt) botTemplateAt = r.created_at;
+        }
+        const botOpenedNewWindow = !!botTemplateAt && (!operatorAt || operatorAt < botTemplateAt);
+        if (botOpenedNewWindow) {
+          console.log("[webhook] bot-template opened new Meta window → clearing legacy human_handoff", {
+            conversationId, botTemplateAt, operatorAt,
+          });
+          await admin
+            .from("whatsapp_conversations")
+            .update({ human_handoff: false })
+            .eq("id", conversationId);
+          humanHandoff = false;
+        }
+      } catch (e) {
+        console.warn("[webhook] fresh-window handoff-clear check failed:", (e as any)?.message);
+      }
+    }
+
     // Captura mídia inbound (Meta Cloud) ANTES de inserir a mensagem, para que
     // a operação humana (K2Talks/K2Cob) consiga abrir/ouvir o anexo direto do
     // bucket privado k2cob-attachments. O `messageMetadata` recebe media_url e
