@@ -2460,8 +2460,9 @@ Deno.serve(async (req) => {
     }
 
     // Se a conversa está em handoff humano (CRM) OU operador K2Cob já assumiu,
-    // NÃO responde com IA.
-    if (humanHandoff || k2cobSuppressAI) {
+    // NÃO responde com IA — a não ser que exista fluxo K2Cob ativo pedindo a Isabela
+    // (k2cobForceAI supera human_handoff legado da whatsapp_conversations).
+    if ((humanHandoff || k2cobSuppressAI) && !k2cobForceAI) {
       return new Response(
         JSON.stringify({
           ok: true,
