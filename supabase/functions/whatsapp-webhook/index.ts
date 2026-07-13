@@ -2415,6 +2415,10 @@ Deno.serve(async (req) => {
 
         if (kconv.assigned_to && kconv.status !== "aguardando") {
           k2cobSuppressAI = true;
+        } else if (!kconv.assigned_to && (kconv.status === "aguardando" || kconv.status === "aguardando_pagamento" || patch.status === "aguardando")) {
+          // Sem operador humano assumindo — Isabela pode/deve responder,
+          // mesmo que a whatsapp_conversations do CRM esteja com human_handoff=true legado.
+          k2cobForceAI = true;
         }
 
         // Cópia aos masters: cliente respondeu mas não há atendente K2Cob online
