@@ -173,7 +173,7 @@ export default function K2CobProjecoesCards() {
           tone="rose"
           mode="cancel"
           rows={currentRowsOverride}
-          loading={current.loading || inadInicialAtual === null}
+          loading={current.loading || projetadoCongelado === null || safraTitulos.loading}
           canEdit={canEdit}
           save={current.save}
           totalProj={currentTotalProjOverride}
