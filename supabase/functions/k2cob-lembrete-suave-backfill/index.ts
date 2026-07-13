@@ -140,11 +140,10 @@ Deno.serve(async (req) => {
       if (phoneE164 && optouts.has(phoneE164)) { bump("optout"); continue; }
 
       const phone = phoneE164.startsWith("55") ? phoneE164 : `55${phoneE164}`;
-      const vars = [
-        firstName(alvo.client_name),
-        brl(alvo.valor_em_aberto),
-        formatDateBR(alvo.vencimento_mais_antigo as unknown as string),
-      ];
+      const nome = (firstName(alvo.client_name) || "").trim() || "cliente";
+      const valor = brl(alvo.valor_em_aberto) || "0,00";
+      const venc = formatDateBR(alvo.vencimento_mais_antigo as unknown as string) || "recentemente";
+      const vars = [nome, valor, venc];
 
       if (dryRun) {
         sent++;
