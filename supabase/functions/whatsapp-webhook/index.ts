@@ -4,7 +4,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveEvolutionInstance } from "../_shared/evolution.ts";
 import { getCloudCredentials, sendHandoffByContact } from "../_shared/whatsapp-cloud.ts";
-import { fetchPixDetailsFromEmv, fetchPixForContract, type PixResult } from "../_shared/ixc-pix.ts";
+import { fetchPixDetailsFromEmv, fetchPixForContract, fetchPixForTitle, type PixResult } from "../_shared/ixc-pix.ts";
 import { notifyAdminsPush } from "../_shared/notify-admins-push.ts";
 import { isOptOutMessage, registerOptOut } from "../_shared/outbound-guard.ts";
 
