@@ -366,8 +366,46 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
               const prev = idx > 0 ? messages[idx - 1] : null;
               const showHistDivider = isImported && !prev?.imported_from;
               const showEndDivider = !isImported && prev?.imported_from;
+
+              // Separador de dia — cai quando a data (SP) muda entre uma
+              // mensagem e a anterior. Sem isso o card só mostra HH:mm e o
+              // supervisor não distingue conversa que aconteceu hoje de
+              // resposta que caiu dias depois (típico em cobrança: cliente
+              // some por 6 dias e volta a responder no próximo disparo).
+              const curDayKey = new Date(m.created_at).toLocaleDateString("pt-BR", {
+                timeZone: "America/Sao_Paulo",
+              });
+              const prevDayKey = prev
+                ? new Date(prev.created_at).toLocaleDateString("pt-BR", {
+                    timeZone: "America/Sao_Paulo",
+                  })
+                : null;
+              const showDayDivider = !prev || curDayKey !== prevDayKey;
+              const dayLabel = (() => {
+                const today = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+                const y = new Date(Date.now() - 86400000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+                if (curDayKey === today) return "Hoje";
+                if (curDayKey === y) return "Ontem";
+                return new Date(m.created_at).toLocaleDateString("pt-BR", {
+                  timeZone: "America/Sao_Paulo",
+                  weekday: "short",
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                });
+              })();
+
               return (
                 <div key={m.id} data-msg-id={m.id}>
+                  {showDayDivider && (
+                    <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="flex-1 border-t border-border/40" />
+                      <span className="px-2 py-0.5 rounded-full bg-slate-800/60 border border-slate-700/60 text-slate-300 font-medium">
+                        {dayLabel}
+                      </span>
+                      <div className="flex-1 border-t border-border/40" />
+                    </div>
+                  )}
                   {showHistDivider && (
                     <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
                       <div className="flex-1 border-t border-border/40" />
@@ -382,6 +420,7 @@ export default function K2CobChatPanel({ conversation, onClose }: Props) {
                       <div className="flex-1 border-t border-cyan-500/30" />
                     </div>
                   )}
+
                   <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
                     <div
                       className={`max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words ${
