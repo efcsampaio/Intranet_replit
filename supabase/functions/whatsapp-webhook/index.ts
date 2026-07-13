@@ -2294,6 +2294,11 @@ Deno.serve(async (req) => {
     // tempo real. Se o operador já assumiu (assigned_to != null e status != 'aguardando'),
     // a IA (Cecília/respond) NÃO deve responder por cima — quem conduz é o humano.
     let k2cobSuppressAI = false;
+    // Isabela (K2Cob) precisa poder responder mesmo quando a whatsapp_conversations
+    // legada está com human_handoff=true (herança de atendimentos antigos do CRM).
+    // Se existir conversa K2Cob aberta, sem operador e em 'aguardando'/'aguardando_pagamento',
+    // liberamos a IA — a persona vai ser resolvida no whatsapp-ai-respond (ISABELA_K2COB).
+    let k2cobForceAI = false;
     try {
       if (atlasPilotLead?.id) {
         console.log("[atlas-pilot] skipping K2Cob mirror/suppression for Atlas conversation", {
