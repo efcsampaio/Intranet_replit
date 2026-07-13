@@ -668,6 +668,7 @@ function ChatView({
             const showEndDivider = !isImported && (prev as any)?.imported_from;
             return (
               <div key={m.id}>
+                <ChatDayDivider currentIso={m.created_at} previousIso={prev?.created_at} />
                 {showHistDivider && (
                   <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
                     <div className="flex-1 border-t border-border/40" />
