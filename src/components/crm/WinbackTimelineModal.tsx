@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { StatusWinback, WINBACK_STATUS_META } from "./AdminChurnCampaign";
 import { WhatsAppAudioPlayer } from "./WhatsAppAudioPlayer";
+import { ChatDayDivider } from "@/components/chat/ChatDayDivider";
 
 interface CampaignLite {
   id: string;
