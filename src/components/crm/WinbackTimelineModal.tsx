@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { StatusWinback, WINBACK_STATUS_META } from "./AdminChurnCampaign";
 import { WhatsAppAudioPlayer } from "./WhatsAppAudioPlayer";
+import { ChatDayDivider } from "@/components/chat/ChatDayDivider";
 
 interface CampaignLite {
   id: string;
@@ -390,12 +391,15 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
             </div>
           ) : (
             <div className="rounded-lg border border-white/10 bg-slate-950/40 p-3 space-y-2 max-h-[360px] overflow-y-auto">
-              {messages.map((m) => {
+              {messages.map((m, idx) => {
                 const isClient = m.role === "user";
                 const attach = extractAttachment(m);
                 const audio = extractAudio(m);
+                const prev = idx > 0 ? messages[idx - 1] : null;
                 return (
-                  <div key={m.id} className={cn("flex", isClient ? "justify-start" : "justify-end")}>
+                  <div key={m.id}>
+                    <ChatDayDivider currentIso={m.created_at} previousIso={prev?.created_at} />
+                    <div className={cn("flex", isClient ? "justify-start" : "justify-end")}>
                     <div className={cn(
                       "max-w-[80%] rounded-2xl px-3 py-2 text-xs whitespace-pre-wrap leading-relaxed border",
                       isClient
@@ -433,6 +437,7 @@ export function WinbackTimelineModal({ campaign, open, onOpenChange, onUpdated, 
                       {attach && (
                         <MarketingAttachment url={attach.url} label={attach.label} />
                       )}
+                    </div>
                     </div>
                   </div>
                 );

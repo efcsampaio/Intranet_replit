@@ -17,6 +17,7 @@ import { WhatsAppStatusTicks } from "@/components/k2cob/WhatsAppStatusTicks";
 import RecordingWaveform from "@/components/k2cob/RecordingWaveform";
 import { BrowserMp3Recorder } from "@/lib/audio/mp3Recorder";
 import { useK2CobPaidWatcher } from "@/hooks/useK2CobPaidWatcher";
+import { ChatDayDivider } from "@/components/chat/ChatDayDivider";
 
 type AgentStatus = "online" | "pausa" | "ausente";
 const ONLINE_WINDOW_MS = 2 * 60 * 1000;
@@ -1559,15 +1560,19 @@ export default function K2TalksAgentWorkspace({
                   <div className="space-y-2">{[1, 2, 3].map((i) => <div key={i} className="h-12 rounded-md bg-muted/30 animate-pulse" />)}</div>
                 ) : messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center text-muted-foreground"><MessageSquareDashed className="h-10 w-10 mb-2" /><p className="text-sm">Sem mensagens ainda.</p></div>
-                ) : messages.map((m) => {
+                ) : messages.map((m, idx) => {
                   const out = m.direction === "outbound";
+                  const prev = idx > 0 ? messages[idx - 1] : null;
                   return (
-                    <div key={m.id} className={`flex ${out ? "justify-end" : "justify-start"}`}>
-                      <div className={cn("max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words", out ? "bg-cyan-600/90 text-white" : "bg-slate-800/80 text-slate-100 border border-slate-700/60")}>
-                        <K2CobMessageMedia mediaUrl={m.media_url ?? null} mediaType={m.media_type ?? null} body={m.body} />
-                        <div className={cn("mt-1 flex items-center gap-1 text-[10px]", out ? "text-cyan-100/80" : "text-slate-400")}>
-                          <span>{new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
-                          {out && <WhatsAppStatusTicks status={m.status} sentAt={m.created_at} failedReason={m.error_detail} />}
+                    <div key={m.id}>
+                      <ChatDayDivider currentIso={m.created_at} previousIso={prev?.created_at} />
+                      <div className={`flex ${out ? "justify-end" : "justify-start"}`}>
+                        <div className={cn("max-w-[78%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap break-words", out ? "bg-cyan-600/90 text-white" : "bg-slate-800/80 text-slate-100 border border-slate-700/60")}>
+                          <K2CobMessageMedia mediaUrl={m.media_url ?? null} mediaType={m.media_type ?? null} body={m.body} />
+                          <div className={cn("mt-1 flex items-center gap-1 text-[10px]", out ? "text-cyan-100/80" : "text-slate-400")}>
+                            <span>{new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>
+                            {out && <WhatsAppStatusTicks status={m.status} sentAt={m.created_at} failedReason={m.error_detail} />}
+                          </div>
                         </div>
                       </div>
                     </div>
