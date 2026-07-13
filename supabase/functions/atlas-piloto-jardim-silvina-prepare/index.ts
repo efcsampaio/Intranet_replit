@@ -13,7 +13,8 @@ const corsHeaders = {
 };
 
 const NAPS = ["3704", "3708", "3711", "3713", "3714", "3720", "3721", "3724"];
-const MAX_LEADS = 100;
+const DEFAULT_MAX_LEADS = 100;
+const HARD_CAP_MAX_LEADS = 200;
 
 const TEMPLATES: Array<{ id: string; meta_name: string }> = [
   { id: "08ea5bda-bccd-460b-9101-4260ca07ab8e", meta_name: "e_desperta_curiosidade" },
@@ -69,6 +70,10 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const dryRun = !!body?.dry_run;
+    const MAX_LEADS = Math.min(
+      HARD_CAP_MAX_LEADS,
+      Math.max(1, Number(body?.max_leads) || DEFAULT_MAX_LEADS),
+    );
 
     // 1) puxa oportunidades NOVO dos 8 NAPs
     const { data: opps, error: oErr } = await admin
@@ -176,19 +181,19 @@ Deno.serve(async (req) => {
       const { data: campaign, error: cErr } = await admin
         .from("atlas_campaigns")
         .insert({
-          name: `Piloto Jardim Silvina — ${tpl.meta_name}`,
+          name: `Piloto Jardim Silvina ${new Date().toISOString().slice(0,10)} — ${tpl.meta_name}`,
           source: "piloto_jardim_silvina",
           source_nap_id: null,
           template_id: tpl.id,
-          rules: { napIds: NAPS, age_range: [35, 65], piloto: "jardim_silvina_09jul" },
+          rules: { napIds: NAPS, age_range: [35, 65], piloto: "jardim_silvina", run_date: new Date().toISOString().slice(0,10) },
           dry_run: false,
           status: "draft",
           created_by: uid,
           metrics_cache: { leads_selecionados: bucket.length },
           pilot_mode: true,
-          batch_size: 20,
+          batch_size: Math.max(20, bucket.length),
           batch_interval_minutes: 10,
-          max_leads: 20,
+          max_leads: bucket.length,
           pilot_confirmed_at: new Date().toISOString(),
           pilot_confirmed_by: uid,
         })
