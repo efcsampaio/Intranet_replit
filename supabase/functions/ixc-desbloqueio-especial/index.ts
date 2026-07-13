@@ -274,8 +274,9 @@ Deno.serve(async (req) => {
         response: editJson ?? editText.slice(0, 600),
       },
       liberar_acesso: idVd
-        ? { ok: step2Ok, status: step2Status, response: step2Json ?? step2Text.slice(0, 500) }
+        ? { ok: step2Ok, status: step2Status, retried: step2Retried, response: step2Json ?? step2Text.slice(0, 500) }
         : { skipped: true, reason: "missing_id_vd_contrato" },
+
     }, 200);
   } catch (e) {
     return json({ ok: false, error: (e as Error).message }, 500);
