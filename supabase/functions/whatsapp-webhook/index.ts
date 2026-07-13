@@ -1618,48 +1618,77 @@ Deno.serve(async (req) => {
         }
 
         // 3) Marca contrato: recusa + cooldown 120d + encerra IA
+        //    Usa "recusou_renovar" (enum válido). Antes tinha "encerrado", que
+        //    era rejeitado pelo Postgres e derrubava a UPDATE inteira em
+        //    silêncio (sem .select() não víamos o erro), deixando
+        //    assinatura_recusada_at/cooldown/proxima_tentativa NULL.
+        let contratoUpdateOk = false;
         if (outreach?.renovacao_id) {
           const cooldownUntil = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000).toISOString();
-          await admin.from("contratos_renovacao").update({
-            status_negociacao: "encerrado",
-            assinatura_recusada_at: nowIso,
-            renovacao_cooldown_until: cooldownUntil,
-            proxima_tentativa_at: cooldownUntil,
-            ultimo_contato_at: nowIso,
-          }).eq("id", outreach.renovacao_id);
+          const { data: updRows, error: updErr } = await admin
+            .from("contratos_renovacao")
+            .update({
+              status_negociacao: "recusou_renovar",
+              assinatura_recusada_at: nowIso,
+              renovacao_cooldown_until: cooldownUntil,
+              proxima_tentativa_at: cooldownUntil,
+              ultimo_contato_at: nowIso,
+            })
+            .eq("id", outreach.renovacao_id)
+            .select("id");
+          if (updErr) {
+            console.error("[webhook][recusa_presente] contratos_renovacao update falhou",
+              { renovacao_id: outreach.renovacao_id, error: updErr.message, details: (updErr as any).details, hint: (updErr as any).hint });
+          } else if (!updRows?.length) {
+            console.warn("[webhook][recusa_presente] contratos_renovacao update 0 linhas",
+              { renovacao_id: outreach.renovacao_id });
+          } else {
+            contratoUpdateOk = true;
+            console.info("[webhook][recusa_presente] contrato marcado recusou_renovar",
+              { renovacao_id: outreach.renovacao_id, cooldown_until: cooldownUntil });
+          }
+        } else {
+          console.warn("[webhook][recusa_presente] outreach sem renovacao_id — contrato não marcado",
+            { outreach_id: outreach?.id, phone });
         }
 
         // 4) Programa reabordagem em 120d no calendário de dispatch
         try {
           const in120 = new Date(Date.now() + 120 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-          await admin.from("dispatch_calendar_lead_carryover").insert({
+          const { error: carryErr } = await admin.from("dispatch_calendar_lead_carryover").insert({
             campaign_key: "renovacao",
             lead_ref: ixcId || phone,
             from_date: nowIso.slice(0, 10),
             to_date: in120,
             reason: "recusou_presente_cool_120d",
             mailling: { source: "renov_ia_assinatura_72h_recusa", phone, outreach_id: outreach?.id || null },
-          }).select().maybeSingle().catch(() => {});
+          });
+          if (carryErr) {
+            console.error("[webhook][recusa_presente] carryover 120d insert falhou",
+              { lead_ref: ixcId || phone, error: carryErr.message, details: (carryErr as any).details });
+          }
         } catch (e) { console.warn("[webhook] carryover 120d insert falhou:", e); }
 
         // 5) Encerra conversa (fecha a IA)
         try {
-          await admin.from("whatsapp_conversations").update({
+          const { error: convErr } = await admin.from("whatsapp_conversations").update({
             status: "closed",
             outcome: "renovacao_recusa_presente",
             closed_at: nowIso,
-            closing_note: "Cliente recusou o presente de +100 Mega via botão. Cooldown 120d.",
+            closing_note: "Cliente recusou o presente de +100 Mega. Cooldown 120d.",
             updated_at: nowIso,
           }).eq("id", conversationId);
+          if (convErr) console.error("[webhook][recusa_presente] close conversation falhou", { conversationId, error: convErr.message });
         } catch {}
 
 
 
         return new Response(JSON.stringify({
           ok: true, assinatura_button: button, conversation_id: conversationId,
-          revert: revertResult, cooldown_days: 120,
+          revert: revertResult, cooldown_days: 120, contrato_update_ok: contratoUpdateOk,
         }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }
+
     } catch (e) {
       console.warn("[webhook] assinatura_72h button handling failed:", e);
     }
