@@ -181,19 +181,19 @@ Deno.serve(async (req) => {
       const { data: campaign, error: cErr } = await admin
         .from("atlas_campaigns")
         .insert({
-          name: `Piloto Jardim Silvina — ${tpl.meta_name}`,
+          name: `Piloto Jardim Silvina ${new Date().toISOString().slice(0,10)} — ${tpl.meta_name}`,
           source: "piloto_jardim_silvina",
           source_nap_id: null,
           template_id: tpl.id,
-          rules: { napIds: NAPS, age_range: [35, 65], piloto: "jardim_silvina_09jul" },
+          rules: { napIds: NAPS, age_range: [35, 65], piloto: "jardim_silvina", run_date: new Date().toISOString().slice(0,10) },
           dry_run: false,
           status: "draft",
           created_by: uid,
           metrics_cache: { leads_selecionados: bucket.length },
           pilot_mode: true,
-          batch_size: 20,
+          batch_size: Math.max(20, bucket.length),
           batch_interval_minutes: 10,
-          max_leads: 20,
+          max_leads: bucket.length,
           pilot_confirmed_at: new Date().toISOString(),
           pilot_confirmed_by: uid,
         })
