@@ -10,6 +10,7 @@ import { Loader2, Bot, User, MessageCircle, UserCheck, ArrowRightLeft, Send, Pap
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { renderTemplatePreview } from "@/lib/whatsappTemplatePreview";
+import { ChatDayDivider } from "@/components/chat/ChatDayDivider";
 
 
 
