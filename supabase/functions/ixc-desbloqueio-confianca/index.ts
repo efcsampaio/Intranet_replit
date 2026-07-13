@@ -28,8 +28,15 @@ Deno.serve(async (req) => {
     let parsed: any = null;
     try { parsed = JSON.parse(text); } catch { /* raw */ }
 
-    const success = parsed?.type === "success" ||
-      /sucesso|liberad|desbloque/i.test(String(parsed?.message || ""));
+    // IMPORTANTE: o IXC devolve `type:"error"` quando o desbloqueio já foi
+    // usado no ciclo (ex.: "O desbloqueio de confiança não está disponível...").
+    // Nunca cair no regex se o payload traz `type` explícito — antes essa
+    // fallback disparava false-positive porque a palavra "desbloqueio" aparece
+    // no próprio texto do erro, fazendo a IA achar que liberou.
+    const typedSuccess = parsed?.type === "success";
+    const typedError = parsed?.type === "error";
+    const success = typedSuccess ||
+      (!typedError && /sucesso|liberad/i.test(String(parsed?.message || "")));
 
     return json({
       ok: success,
@@ -37,6 +44,7 @@ Deno.serve(async (req) => {
       ixc_contrato_id: id,
       response: parsed ?? text.slice(0, 1500),
     }, success ? 200 : 200);
+
   } catch (e) {
     return json({ ok: false, error: (e as Error).message }, 500);
   }
