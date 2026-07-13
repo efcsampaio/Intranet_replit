@@ -70,6 +70,10 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     const dryRun = !!body?.dry_run;
+    const MAX_LEADS = Math.min(
+      HARD_CAP_MAX_LEADS,
+      Math.max(1, Number(body?.max_leads) || DEFAULT_MAX_LEADS),
+    );
 
     // 1) puxa oportunidades NOVO dos 8 NAPs
     const { data: opps, error: oErr } = await admin
