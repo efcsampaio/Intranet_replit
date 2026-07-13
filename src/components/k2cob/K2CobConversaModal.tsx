@@ -306,8 +306,45 @@ export default function K2CobConversaModal({
               const prev = idx > 0 ? messages[idx - 1] : null;
               const showHistDivider = isImported && !prev?.imported_from;
               const showEndDivider = !isImported && prev?.imported_from;
+
+              // Separador de dia — conversa de cobrança cruza vários dias
+              // (cliente responde só no próximo disparo). Sem isso o card só
+              // mostra HH:mm e o supervisor não distingue "agora" de "6 dias".
+              const curDayKey = new Date(m.created_at).toLocaleDateString("pt-BR", {
+                timeZone: "America/Sao_Paulo",
+              });
+              const prevDayKey = prev
+                ? new Date(prev.created_at).toLocaleDateString("pt-BR", {
+                    timeZone: "America/Sao_Paulo",
+                  })
+                : null;
+              const showDayDivider = !prev || curDayKey !== prevDayKey;
+              const today = new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+              const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+              const dayLabel =
+                curDayKey === today
+                  ? "Hoje"
+                  : curDayKey === yesterday
+                  ? "Ontem"
+                  : new Date(m.created_at).toLocaleDateString("pt-BR", {
+                      timeZone: "America/Sao_Paulo",
+                      weekday: "short",
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                    });
+
               return (
                 <div key={m.id}>
+                  {showDayDivider && (
+                    <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-slate-400">
+                      <div className="flex-1 border-t border-white/10" />
+                      <span className="px-2 py-0.5 rounded-full bg-slate-800/60 border border-slate-700/60 text-slate-200 font-medium">
+                        {dayLabel}
+                      </span>
+                      <div className="flex-1 border-t border-white/10" />
+                    </div>
+                  )}
                   {showHistDivider && (
                     <div className="my-3 flex items-center gap-2 text-[10px] uppercase tracking-wider text-slate-500">
                       <div className="flex-1 border-t border-white/10" />
