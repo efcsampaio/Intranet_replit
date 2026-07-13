@@ -48,6 +48,29 @@ export default function K2CobProjecoesCards() {
   const [filter, setFilter] = useState<AlvoListFilter | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
 
+  // Snapshot inicial do mês corrente para inadimplência (projeção "congelada" do dia 1º).
+  // O valor projetado deve ser ESTÁTICO ao longo do mês; a diferença entre esse projetado
+  // inicial e o valor dinâmico atual (RPC) representa quem já saiu da fila de risco = retido.
+  const [inadInicialAtual, setInadInicialAtual] = useState<number | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from("k2cob_projecao_snapshots" as any)
+        .select("projetado_cancel")
+        .eq("ano", current.ano)
+        .eq("mes", current.mes)
+        .eq("fonte", "inadimplencia")
+        .order("snapshot_date", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (cancelled) return;
+      const v = Number((data as any)?.projetado_cancel ?? 0);
+      setInadInicialAtual(v > 0 ? v : null);
+    })();
+    return () => { cancelled = true; };
+  }, [current.ano, current.mes]);
+
   // Regra fixada com o time: `projetado − retidos = base atual (938)`.
   //   base_atual (938) = base(junho fechado) − base(maio fechado), vinda do IXC (inadTitulos).
   //   retidos = títulos da safra de junho já quitados desde o fechamento (baseline persistido).
