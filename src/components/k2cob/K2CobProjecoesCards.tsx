@@ -161,12 +161,12 @@ export default function K2CobProjecoesCards() {
           icon={<TrendingDown className="h-4 w-4" />}
           tone="rose"
           mode="cancel"
-          rows={current.rows}
-          loading={current.loading}
+          rows={currentRowsOverride}
+          loading={current.loading || inadInicialAtual === null}
           canEdit={canEdit}
           save={current.save}
-          totalProj={current.totals.projetado_cancel}
-          totalReal={current.totals.real_cancel}
+          totalProj={currentTotalProjOverride}
+          totalReal={currentTotalRealOverride}
           onOpenInadimplencia={() => openInadimplencia("cancel")}
         />
         <ProjecaoCard
