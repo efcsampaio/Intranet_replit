@@ -116,19 +116,23 @@ function parseVencimento(v: string | null | undefined): Date | null {
  *  Só existem DOIS disparos nesse bucket. Qualquer outro dia dentro de D+1..D+7
  *  fica em silêncio (sem fallback), a pedido do time de cobrança.
  *
- *  - k2cob_lembrete_suave_d2: enviar EXATAMENTE em D+1 do vencimento.
- *  - k2cob_aviso_corte_d6: enviar EXATAMENTE 1 dia útil antes do bloqueio.
+ *  - k2cob_lembrete_suave_d2 (bucket atr_ate_7): enviar EXATAMENTE em D+1 do vencimento.
+ *  - k2cob_aviso_corte_d6 (bucket atr_7_10): enviar EXATAMENTE 1 dia útil antes do bloqueio.
  *      Bloqueio no IXC: D+7 do vencimento; se cair sáb/dom, o IXC posterga
  *      para o próximo dia útil. Aviso = bloqueio - 1; se aviso cair em
  *      domingo, antecipa para sábado (WhatsApp continua ativo no sábado).
  */
-function pickAtrAte7Template(vencimento: string | null | undefined, today: Date): string | null {
+function pickLembreteD2(vencimento: string | null | undefined, today: Date): string | null {
   const venc = parseVencimento(vencimento);
   if (!venc) return null;
   const dias = Math.floor((today.getTime() - venc.getTime()) / 86400000);
-
   if (dias === 1) return "k2cob_lembrete_suave_d2";
+  return null;
+}
 
+function pickAvisoCorteD6(vencimento: string | null | undefined, today: Date): string | null {
+  const venc = parseVencimento(vencimento);
+  if (!venc) return null;
   // Bloqueio efetivo: D+7 do vencimento, adiado para segunda se cair no fim de semana.
   let block = addDaysUTC(venc, 7);
   while (dowUTC(block) === 0 || dowUTC(block) === 6) block = addDaysUTC(block, 1);
@@ -146,7 +150,8 @@ function pickTemplate(
   vencimento: string | null | undefined,
   today: Date,
 ): string | null {
-  if (bucket === "atr_ate_7") return pickAtrAte7Template(vencimento, today);
+  if (bucket === "atr_ate_7") return pickLembreteD2(vencimento, today);
+  if (bucket === "atr_7_10") return pickAvisoCorteD6(vencimento, today);
   // 61+ dias sempre usa o template d61 — o d31 falava "há mais de um mês" e
   // era enviado erroneamente para clientes com 2 meses reais em aberto.
   if (bucket === "bloq_31_60") return isNovoCliente(dataAtivacao) ? "k2cob_retencao_d61_novo" : "k2cob_perdao_d61_fiel";
