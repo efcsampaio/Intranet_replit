@@ -52,6 +52,7 @@ import { K2CobMessageMedia } from "./K2CobMessageMedia";
 import RecordingWaveform from "./RecordingWaveform";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { BrowserMp3Recorder } from "@/lib/audio/mp3Recorder";
+import { ChatDayDivider } from "@/components/chat/ChatDayDivider";
 
 
 type Tab = "aguardando" | "meus";
