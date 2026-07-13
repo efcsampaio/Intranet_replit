@@ -66,7 +66,7 @@ export default function K2CobProjecoesCards() {
     return { ano: current.ano - 1, mes: m2 + 12 };
   })();
   const safraTitulos = useK2CobInadimplenciaTitulos(safraAtual.ano, safraAtual.mes);
-  const restanteAtualSafra = safraTitulos.target?.titulos ?? 0;
+  const restanteAtualSafra = safraTitulos.target?.clientes ?? 0;
 
   // Projetado congelado – lido diretamente de k2cob_projecoes_mensais para
   // ignorar o override "auto" que o hook aplica na inadimplência.
