@@ -1568,6 +1568,7 @@ async function executeK2CobDesbloqueio(opts: {
   let ixcResult: any = null;
   let ok = false;
   let alreadyUsed = false;
+  let transientError = false;
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/${fnName}`, {
       method: "POST",
@@ -1575,12 +1576,25 @@ async function executeK2CobDesbloqueio(opts: {
       body: JSON.stringify(body),
     });
     ixcResult = await res.json().catch(() => ({}));
-    ok = !!ixcResult?.ok;
     const rawText = JSON.stringify(ixcResult).toLowerCase();
-    alreadyUsed = /desbloqueio.*confian[cç]a.*(j[aá] (foi )?utilizad|us[aá]d)/i.test(JSON.stringify(ixcResult)) ||
+    alreadyUsed =
+      /desbloqueio.*confian[cç]a.*(j[aá] (foi )?utilizad|us[aá]d|n[aã]o est[aá] dispon[íi]vel)/i.test(JSON.stringify(ixcResult)) ||
       /already|j[aá]_us|used_in_cycle|contrato_j[aá]_desbloqueado/i.test(rawText);
+    // Erros transientes de infraestrutura IXC (sessão expirou, timeout, 5xx,
+    // "reload_page", "efetuar login novamente") — não são "não pode desbloquear",
+    // são "falhou no meio do caminho". A IA precisa saber que deve pedir 1
+    // minutinho ao cliente e chamar a tool DE NOVO antes de derivar para humano.
+    transientError =
+      /sess[ãa]o (foi )?finalizada|efetuar login novamente|reload_page|timeout|econnreset|fetch failed|503|502|504/i.test(rawText);
+    // ok final:
+    //  - respeita o `ok` do subfunction
+    //  - MAS força false se detectamos alreadyUsed (protege contra o
+    //    false-positive do regex do sub-endpoint, que já foi corrigido, mas
+    //    aqui é defesa em profundidade).
+    ok = !!ixcResult?.ok && !alreadyUsed;
   } catch (e) {
     ixcResult = { error: (e as any)?.message ?? String(e) };
+    transientError = true;
   }
 
   // Log unificado (para relatório 30 em 30 min)
@@ -1609,8 +1623,8 @@ async function executeK2CobDesbloqueio(opts: {
         event_type: ok ? `desbloqueio_${kind}_sucesso` : `desbloqueio_${kind}_falha`,
         note: ok
           ? `Isabela executou desbloqueio ${kind}. Motivo: ${args?.motivo ?? "—"}`
-          : `Tentativa de desbloqueio ${kind} falhou${alreadyUsed ? " (já usado no ciclo)" : ""}.`,
-        metadata: { ixc: ixcResult, args, alreadyUsed },
+          : `Tentativa de desbloqueio ${kind} falhou${alreadyUsed ? " (já usado no ciclo)" : transientError ? " (erro transiente IXC)" : ""}.`,
+        metadata: { ixc: ixcResult, args, alreadyUsed, transientError },
       });
     } catch (e) {
       console.warn("[k2cob-unlock] event insert failed:", (e as any)?.message);
@@ -1623,7 +1637,24 @@ async function executeK2CobDesbloqueio(opts: {
       kind,
       valid_for: kind === "confianca" ? "3 dias" : "24h (até compensação)",
       confirm_navigation:
-        "IMPORTANTE: pergunte agora ao cliente se a conexão voltou a navegar; se não voltar em ~5min, chame handoff_humano.",
+        "IMPORTANTE: pergunte agora ao cliente se a conexão voltou a navegar; se não voltar em ~5min, tente a tool de novo antes de handoff.",
+    };
+  }
+
+  // Falha transiente: NÃO derive ainda. Peça 1 minutinho e tente de novo.
+  // Mesma filosofia do PIX: o cliente não pode ficar esperando horas por causa
+  // de um erro pontual de sessão/rede.
+  if (transientError) {
+    return {
+      ok: false,
+      kind,
+      transient: true,
+      hint:
+        "Erro TRANSIENTE no IXC (sessão expirou / rede). NÃO chame handoff_humano ainda. " +
+        "Responda ao cliente algo curto e humano tipo: \"Só um minutinho, {nome}, deixa eu tentar liberar aqui do meu lado 🙏\". " +
+        "Em seguida, na PRÓXIMA rodada de tools, chame a MESMA tool novamente (é seguro, é idempotente). " +
+        "Só chame handoff_humano se falhar de novo na segunda tentativa.",
+      raw: ixcResult,
     };
   }
 
@@ -1633,10 +1664,11 @@ async function executeK2CobDesbloqueio(opts: {
     already_used_in_cycle: alreadyUsed,
     hint: alreadyUsed && kind === "confianca"
       ? "Cliente já usou o desbloqueio de confiança neste ciclo. Se tiver comprovante de pagamento validado, tente k2cob_desbloqueio_especial_24h. Caso contrário, oriente o pagamento."
-      : "Falha ao executar no IXC. Chame handoff_humano com o resumo.",
+      : "Falha ao executar no IXC (não é transiente). Chame handoff_humano com o resumo do que foi tentado.",
     raw: ixcResult,
   };
 }
+
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });

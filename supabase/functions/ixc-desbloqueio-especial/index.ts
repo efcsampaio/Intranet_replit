@@ -172,32 +172,96 @@ Deno.serve(async (req) => {
     let step2Text = "";
     let step2Status = 0;
     let step2Ok = false;
+    let step2Retried = false;
     if (idVd) {
-      const step2Url = `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?` +
-        new URLSearchParams({
-          action: "botaoAjax_27724",
-          id,
-          id_vd_contrato: idVd,
-          id_vd_contrato_antigo: idVd,
-        }).toString();
-      const step2Res = await fetch(step2Url, {
-        method: "GET",
-        headers: {
-          "Cookie": login.cookie,
-          "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
-          "Accept": "application/json, text/javascript, */*; q=0.01",
-          "X-Requested-With": "XMLHttpRequest",
-          "Referer": `${IXC_HOST}/adm.php`,
-        },
-      });
-      step2Status = step2Res.status;
-      step2Text = await step2Res.text();
-      try { step2Json = JSON.parse(step2Text); } catch { /* ignore */ }
-      step2Ok = step2Res.ok &&
-        (step2Json?.type === "success" || /sucesso|liberad|desbloque/i.test(step2Text));
+      const runStep2 = async (cookie: string) => {
+        const step2Url = `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?` +
+          new URLSearchParams({
+            action: "botaoAjax_27724",
+            id,
+            id_vd_contrato: idVd,
+            id_vd_contrato_antigo: idVd,
+          }).toString();
+        const r = await fetch(step2Url, {
+          method: "GET",
+          headers: {
+            "Cookie": cookie,
+            "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+            "Accept": "application/json, text/javascript, */*; q=0.01",
+            "X-Requested-With": "XMLHttpRequest",
+            "Referer": `${IXC_HOST}/adm.php`,
+          },
+        });
+        const status = r.status;
+        const text = await r.text();
+        let jsonBody: any = null;
+        try { jsonBody = JSON.parse(text); } catch { /* ignore */ }
+        const ok = r.ok &&
+          (jsonBody?.type === "success" || /sucesso|liberad|desbloque/i.test(text));
+        return { ok, status, text, jsonBody };
+      };
+
+      let r = await runStep2(login.cookie);
+      // Retry uma vez em caso de sessão expirada mid-flow ("Sua sessão foi finalizada").
+      // Sintoma real observado hoje: edit=success, liberar_acesso responde
+      // "Sua sessão foi finalizada, favor efetuar login novamente!" e a Isabela
+      // acabava derivando para humano. Agora relogamos e tentamos de novo.
+      const sessionExpired =
+        r.jsonBody?.type === "error" &&
+        /sess[ãa]o (foi )?finalizada|efetuar login novamente/i.test(
+          String(r.jsonBody?.message || r.text),
+        );
+      if (!r.ok && sessionExpired) {
+        step2Retried = true;
+        const relogin = await adminLogin(user, pass);
+        if (relogin.ok) {
+          // reexecuta o edit também, pois a sessão nova pode invalidar o preselect
+          const fd2 = new FormData();
+          for (const [k, v] of Object.entries(row)) {
+            if (k === "id") continue;
+            let val = v == null ? "" : String(v);
+            if (DATE_FIELDS.has(k)) val = toBrDate(v);
+            fd2.append(k, val);
+          }
+          fd2.set("nao_bloquear_ate", dataStr);
+          await fetch(
+            `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?action=recupera&id=${id}`,
+            {
+              method: "POST",
+              headers: {
+                "Cookie": relogin.cookie,
+                "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+                "X-Requested-With": "XMLHttpRequest",
+                "Referer": `${IXC_HOST}/adm.php`,
+                "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+              },
+              body: new URLSearchParams({ action: "recupera", id }).toString(),
+            },
+          ).catch(() => {});
+          await fetch(
+            `${IXC_HOST}/aplicativo/cliente_contrato/action/action.php?action=edit&id=${id}`,
+            {
+              method: "POST",
+              headers: {
+                "Cookie": relogin.cookie,
+                "User-Agent": "Mozilla/5.0 K2CobBot/1.0",
+                "X-Requested-With": "XMLHttpRequest",
+                "Referer": `${IXC_HOST}/adm.php`,
+              },
+              body: fd2,
+            },
+          ).catch(() => {});
+          r = await runStep2(relogin.cookie);
+        }
+      }
+      step2Ok = r.ok;
+      step2Status = r.status;
+      step2Text = r.text;
+      step2Json = r.jsonBody;
     }
 
     const ok = editOk && (idVd ? step2Ok : true);
+
     return json({
       ok,
       ixc_contrato_id: id,
@@ -210,8 +274,9 @@ Deno.serve(async (req) => {
         response: editJson ?? editText.slice(0, 600),
       },
       liberar_acesso: idVd
-        ? { ok: step2Ok, status: step2Status, response: step2Json ?? step2Text.slice(0, 500) }
+        ? { ok: step2Ok, status: step2Status, retried: step2Retried, response: step2Json ?? step2Text.slice(0, 500) }
         : { skipped: true, reason: "missing_id_vd_contrato" },
+
     }, 200);
   } catch (e) {
     return json({ ok: false, error: (e as Error).message }, 500);
