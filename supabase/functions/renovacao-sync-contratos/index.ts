@@ -344,10 +344,14 @@ Deno.serve(async (req) => {
           && String(base.data_renovacao_ixc) <= dataFimRenov;
         const qualifiesRenovado = inPeriod && RENOV_STATUS_OK.has(String(base.status_internet ?? ""));
         if (mode === "renovados_periodo") {
-          row.status_negociacao = qualifiesRenovado ? "renovado" : "em_negociacao";
-          if (qualifiesRenovado && base.ixc_contrato_id) {
-            renovadosPeriodoIds.add(base.ixc_contrato_id);
+          if (qualifiesRenovado) {
+            row.status_negociacao = "renovado";
+            if (base.ixc_contrato_id) renovadosPeriodoIds.add(base.ixc_contrato_id);
           }
+          // Nunca rebaixa aqui: contratos em AA ou marcados renovado por outra
+          // origem (webhook/pilotos) mantêm status_negociacao existente.
+          // O rebaixamento seletivo acontece no bloco abaixo, respeitando AA
+          // e data_renovacao_efetiva.
         } else if (qualifiesRenovado) {
           // delta/manual: promove para 'renovado' quando qualifica; nunca rebaixa aqui.
           row.status_negociacao = "renovado";
@@ -389,6 +393,10 @@ Deno.serve(async (req) => {
         .in("ixc_contrato_id", ids);
       renewedMarked = markCount ?? 0;
 
+      // Rebaixa apenas contratos que NÃO estão em AA (Aguardando Assinatura)
+      // e que NÃO têm data_renovacao_efetiva recente — evita apagar renovações
+      // marcadas por outras origens (webhook WhatsApp, renovacao-check-renewals,
+      // pilotos Cecília 72h+) enquanto o IXC ainda não confirmou status_internet.
       const notIn = `(${ids.map((id) => `"${String(id).replace(/"/g, "")}"`).join(",")})`;
       const { count: demoteCount } = await admin
         .from("contratos_renovacao")
@@ -396,6 +404,8 @@ Deno.serve(async (req) => {
         .eq("status_negociacao", "renovado")
         .gte("data_renovacao_ixc", dataInicioRenov)
         .lte("data_renovacao_ixc", dataFimRenov)
+        .neq("status_internet", "AA")
+        .is("data_renovacao_efetiva", null)
         .not("ixc_contrato_id", "in", notIn);
       staleDemoted = demoteCount ?? 0;
     }
