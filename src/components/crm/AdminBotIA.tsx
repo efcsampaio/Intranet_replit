@@ -442,28 +442,33 @@ export function AdminBotIA() {
                     </Button>
                   </div>
                   <div className="flex-1 overflow-y-auto space-y-3 pr-2">
-                    {messages.map((m) => (
-                      <div
-                        key={m.id}
-                        className={`flex ${m.role === "user" ? "justify-start" : "justify-end"}`}
-                      >
-                        <div
-                          className={`max-w-[80%] p-3 rounded-2xl text-sm ${
-                            m.role === "user"
-                              ? "bg-muted rounded-bl-sm"
-                              : "bg-primary text-primary-foreground rounded-br-sm"
-                          }`}
-                        >
-                          <div className="prose prose-sm dark:prose-invert max-w-none [&>*]:m-0 [&>*+*]:mt-2">
-                            <ReactMarkdown>{m.content}</ReactMarkdown>
+                    {messages.map((m, idx) => {
+                      const prev = idx > 0 ? messages[idx - 1] : null;
+                      return (
+                        <div key={m.id}>
+                          <ChatDayDivider currentIso={m.created_at} previousIso={prev?.created_at} />
+                          <div
+                            className={`flex ${m.role === "user" ? "justify-start" : "justify-end"}`}
+                          >
+                            <div
+                              className={`max-w-[80%] p-3 rounded-2xl text-sm ${
+                                m.role === "user"
+                                  ? "bg-muted rounded-bl-sm"
+                                  : "bg-primary text-primary-foreground rounded-br-sm"
+                              }`}
+                            >
+                              <div className="prose prose-sm dark:prose-invert max-w-none [&>*]:m-0 [&>*+*]:mt-2">
+                                <ReactMarkdown>{m.content}</ReactMarkdown>
+                              </div>
+                              <p className="text-[10px] opacity-60 mt-1">
+                                {format(new Date(m.created_at), "HH:mm", { locale: ptBR })}
+                                {m.metadata?.rag_hits && " · 📚 RAG"}
+                              </p>
+                            </div>
                           </div>
-                          <p className="text-[10px] opacity-60 mt-1">
-                            {format(new Date(m.created_at), "HH:mm", { locale: ptBR })}
-                            {m.metadata?.rag_hits && " · 📚 RAG"}
-                          </p>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                     {messages.length === 0 && (
                       <p className="text-center text-xs text-muted-foreground py-8">
                         Sem mensagens ainda
