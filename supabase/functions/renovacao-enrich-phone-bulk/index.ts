@@ -65,8 +65,11 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get("Authorization") ?? "";
     const bearer = authHeader.replace(/^Bearer\s+/i, "");
     const cronSecret = Deno.env.get("RENOVACAO_CRON_SECRET") || "";
+    const cronSecretAlt = Deno.env.get("RENOV_CRON_SECRET") || "";
     const cronHeader = req.headers.get("x-cron-secret") || "";
-    const isCron = cronSecret && (cronHeader === cronSecret || bearer === cronSecret);
+    const isCron =
+      (cronSecret && (cronHeader === cronSecret || bearer === cronSecret)) ||
+      (cronSecretAlt && (cronHeader === cronSecretAlt || bearer === cronSecretAlt));
 
     if (!isCron) {
       const userClient = createClient(SUPABASE_URL, ANON_KEY, {
