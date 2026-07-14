@@ -346,6 +346,8 @@ const K2Talks = () => {
             )}
 
             <TabsContent value="filas">
+              {!loading && visible.length > 0 && <K2TalksGlobalSearch queues={visible as any} />}
+
 
 
               {loading ? (
