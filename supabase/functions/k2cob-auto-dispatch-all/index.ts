@@ -464,9 +464,6 @@ Deno.serve(async (req) => {
     const summary: Record<string, any> = {};
     let totalSent = 0, totalSkipped = 0, totalErrors = 0;
 
-    // aviso_corte_d6 agora vive no bucket atr_7_10 (card "6 dias · Pré bloqueio"),
-    // então cada bucket usa seu próprio cap sem compartilhar limite.
-    for (const bucket of BUCKET_ORDER) {
     // Login admin IXC UMA VEZ por execução — evita que múltiplos logins
     // paralelos derrubem uns aos outros (IXC só aceita 1 sessão por user).
     let ixcSessionCookie: string | undefined;
