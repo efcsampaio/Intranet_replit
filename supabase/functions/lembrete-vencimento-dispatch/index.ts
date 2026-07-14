@@ -189,7 +189,7 @@ Deno.serve(async (req) => {
 
   let query = supa
     .from("lembrete_vencimento_alvo")
-    .select("id, ixc_contract_id, ixc_client_id, phone, client_name, valor, data_vencimento")
+    .select("id, ixc_contract_id, ixc_client_id, ixc_titulo_id, phone, client_name, valor, data_vencimento")
     .eq("dispatch_status", "pending")
     // Segurança extra: nunca redisparar alvo que já foi encerrado pelo bot
     // (cliente clicou em PIX, atendente, opt-out, etc.). O sync pode reverter
@@ -212,12 +212,33 @@ Deno.serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
+  // === Rede de segurança: consulta IXC em tempo real p/ descartar títulos já pagos. ===
+  // O k2cob_titulos_historico pode estar desatualizado (o sync do lembrete usa dados
+  // de dias atrás), então validamos aqui no momento do envio.
+  const ixcToken = Deno.env.get("DEVLEM1_API_TOKEN") || "";
+  let pagosSet = new Set<string>();
+  if (ixcToken && (alvos ?? []).length > 0 && !dryRun) {
+    const idsCheck = Array.from(new Set((alvos as any[]).map((a) => String(a.ixc_titulo_id || "")).filter(Boolean)));
+    pagosSet = await ixcTitulosPagos(ixcToken, idsCheck);
+    if (pagosSet.size > 0) {
+      console.log(`[dispatch] IXC guard descartou ${pagosSet.size} títulos já pagos de ${idsCheck.length} verificados`);
+    }
+  }
+
   const results: any[] = [];
   let sent = 0;
   let skipped = 0;
 
   for (const alvo of (alvos ?? []) as any[]) {
     if (sent >= limit) break;
+    if (pagosSet.has(String(alvo.ixc_titulo_id || ""))) {
+      await supa.from("lembrete_vencimento_alvo").update({
+        dispatch_status: "skipped", dispatch_reason: "ixc_pago",
+        encerrado_bot: true, motivo_encerramento: "pago_pre_disparo",
+      }).eq("id", alvo.id);
+      skipped++; results.push({ id: alvo.id, skipped: "ixc_pago" });
+      continue;
+    }
     const phoneE164 = normalizeBlacklistPhone(alvo.phone);
     if (bl.has({ phone: phoneE164, clientId: alvo.ixc_client_id, contractId: alvo.ixc_contract_id })) {
       await supa.from("lembrete_vencimento_alvo").update({
