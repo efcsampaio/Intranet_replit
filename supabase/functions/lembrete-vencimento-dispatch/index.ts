@@ -26,6 +26,57 @@ const VIDEO_HANDLE = Deno.env.get("WHATSAPP_LEMBRETE_VIDEO_ID") || ""; // media 
 const VIDEO_URL = Deno.env.get("WHATSAPP_LEMBRETE_VIDEO_URL") || ""; // link publico do mp4
 
 const GRAPH_VERSION = "v21.0";
+const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
+
+// Rede de segurança contra pagamentos ocorridos DEPOIS do lembrete-vencimento-sync:
+// consulta o IXC em tempo real p/ um lote de titulos e devolve os IDs já quitados
+// (status R ou data_pagamento preenchida). Sem isto, clientes que pagaram entre a
+// última sincronização do k2cob_titulos_historico e o disparo recebem lembrete
+// indevido — foi o que aconteceu no ciclo do dia 15.
+async function ixcTitulosPagos(ixcToken: string, tituloIds: string[]): Promise<Set<string>> {
+  const pagos = new Set<string>();
+  const ids = tituloIds.filter(Boolean);
+  if (ids.length === 0) return pagos;
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const params = new URLSearchParams({
+      qtype: "fn_areceber.id",
+      query: chunk.join(","),
+      oper: "IN",
+      page: "1",
+      rp: String(chunk.length),
+      sortname: "fn_areceber.id",
+      sortorder: "asc",
+    });
+    try {
+      const res = await fetch(`${IXC_BASE}/fn_areceber`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Basic ${btoa(ixcToken)}`,
+          ixcsoft: "listar",
+        },
+        body: params.toString(),
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        console.warn(`[dispatch] IXC pagos ${res.status}: ${text.slice(0, 200)}`);
+        continue;
+      }
+      const j = JSON.parse(text);
+      const regs: any[] = Array.isArray(j?.registros) ? j.registros : [];
+      for (const r of regs) {
+        const dp = String(r?.data_pagamento ?? "").trim();
+        const st = String(r?.status ?? "").trim().toUpperCase();
+        const dpValido = dp && dp !== "0000-00-00" && dp !== "0000-00-00 00:00:00";
+        if (dpValido || st === "R" || st === "C") pagos.add(String(r.id));
+      }
+    } catch (e) {
+      console.warn(`[dispatch] IXC pagos chunk falhou: ${(e as any)?.message}`);
+    }
+  }
+  return pagos;
+}
 
 async function sendSorteTemplate(opts: {
   creds: { token: string; phoneNumberId: string };
@@ -138,7 +189,7 @@ Deno.serve(async (req) => {
 
   let query = supa
     .from("lembrete_vencimento_alvo")
-    .select("id, ixc_contract_id, ixc_client_id, phone, client_name, valor, data_vencimento")
+    .select("id, ixc_contract_id, ixc_client_id, ixc_titulo_id, phone, client_name, valor, data_vencimento")
     .eq("dispatch_status", "pending")
     // Segurança extra: nunca redisparar alvo que já foi encerrado pelo bot
     // (cliente clicou em PIX, atendente, opt-out, etc.). O sync pode reverter
@@ -161,12 +212,33 @@ Deno.serve(async (req) => {
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
+  // === Rede de segurança: consulta IXC em tempo real p/ descartar títulos já pagos. ===
+  // O k2cob_titulos_historico pode estar desatualizado (o sync do lembrete usa dados
+  // de dias atrás), então validamos aqui no momento do envio.
+  const ixcToken = Deno.env.get("DEVLEM1_API_TOKEN") || "";
+  let pagosSet = new Set<string>();
+  if (ixcToken && (alvos ?? []).length > 0 && !dryRun) {
+    const idsCheck = Array.from(new Set((alvos as any[]).map((a) => String(a.ixc_titulo_id || "")).filter(Boolean)));
+    pagosSet = await ixcTitulosPagos(ixcToken, idsCheck);
+    if (pagosSet.size > 0) {
+      console.log(`[dispatch] IXC guard descartou ${pagosSet.size} títulos já pagos de ${idsCheck.length} verificados`);
+    }
+  }
+
   const results: any[] = [];
   let sent = 0;
   let skipped = 0;
 
   for (const alvo of (alvos ?? []) as any[]) {
     if (sent >= limit) break;
+    if (pagosSet.has(String(alvo.ixc_titulo_id || ""))) {
+      await supa.from("lembrete_vencimento_alvo").update({
+        dispatch_status: "skipped", dispatch_reason: "ixc_pago",
+        encerrado_bot: true, motivo_encerramento: "pago_pre_disparo",
+      }).eq("id", alvo.id);
+      skipped++; results.push({ id: alvo.id, skipped: "ixc_pago" });
+      continue;
+    }
     const phoneE164 = normalizeBlacklistPhone(alvo.phone);
     if (bl.has({ phone: phoneE164, clientId: alvo.ixc_client_id, contractId: alvo.ixc_contract_id })) {
       await supa.from("lembrete_vencimento_alvo").update({
