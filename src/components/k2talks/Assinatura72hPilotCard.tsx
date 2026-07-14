@@ -49,19 +49,36 @@ export default function Assinatura72hPilotCard() {
       setLoading(true);
       // Últimos 7 dias de disparos do template piloto
       const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-      const { data: outreach, error } = await (supabase as any)
-        .from("renovacao_outreach")
-        .select("id, phone, status, button_clicked, sent_at, replied_at, renovacao_id, ixc_contrato_id")
-        .eq("template_name", "renov_ia_assinatura_72h")
-        .gte("sent_at", since)
-        .order("sent_at", { ascending: false });
-      if (error) {
-        console.warn("[assinatura72h] load outreach failed:", error.message);
-        if (!cancelled) { setRows([]); setLoading(false); }
-        return;
+      const PAGE = 1000;
+      const outs: OutreachRow[] = [];
+      for (let offset = 0; ; offset += PAGE) {
+        const { data: page, error } = await (supabase as any)
+          .from("renovacao_outreach")
+          .select("id, phone, status, button_clicked, sent_at, replied_at, renovacao_id, ixc_contrato_id")
+          .eq("template_name", "renov_ia_assinatura_72h")
+          .gte("sent_at", since)
+          .order("sent_at", { ascending: false })
+          .range(offset, offset + PAGE - 1);
+        if (error) {
+          console.warn("[assinatura72h] load outreach failed:", error.message);
+          if (!cancelled) { setRows([]); setLoading(false); }
+          return;
+        }
+        const chunk = (page ?? []) as OutreachRow[];
+        outs.push(...chunk);
+        if (chunk.length < PAGE) break;
       }
-      const outs = (outreach ?? []) as OutreachRow[];
-      const ids = Array.from(new Set(outs.map((o) => o.renovacao_id).filter(Boolean))) as string[];
+      // Dedup por telefone: mantém apenas o disparo mais recente por número
+      // (evita inflar contagem quando o mesmo telefone recebeu múltiplas tentativas)
+      const seen = new Set<string>();
+      const dedupOuts: OutreachRow[] = [];
+      for (const o of outs) {
+        const key = String(o.phone || "").replace(/\D/g, "").slice(-11);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        dedupOuts.push(o);
+      }
+      const ids = Array.from(new Set(dedupOuts.map((o) => o.renovacao_id).filter(Boolean))) as string[];
       let contratos: ContratoRow[] = [];
       if (ids.length) {
         const { data: crs } = await (supabase as any)
@@ -71,7 +88,7 @@ export default function Assinatura72hPilotCard() {
         contratos = (crs ?? []) as ContratoRow[];
       }
       const byId = new Map(contratos.map((c) => [c.id, c]));
-      const merged: MergedLead[] = outs.map((o) => ({
+      const merged: MergedLead[] = dedupOuts.map((o) => ({
         ...o,
         contrato: o.renovacao_id ? byId.get(o.renovacao_id) ?? null : null,
       }));
