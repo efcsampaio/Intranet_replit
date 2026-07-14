@@ -74,8 +74,8 @@ Deno.serve(async (req) => {
     }
 
 
-    const rows = outs || [];
     const rowsHora = rows.filter((o: any) => o.sent_at >= startHourISO);
+
     const calc = (rs: any[]) => {
       const ok = rs.filter((o: any) => o.status && !["failed", "pending"].includes(o.status));
       return { total: ok.length, falhas: rs.filter((o: any) => o.status === "failed").length, ok };
