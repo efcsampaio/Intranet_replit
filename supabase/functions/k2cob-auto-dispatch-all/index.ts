@@ -467,12 +467,30 @@ Deno.serve(async (req) => {
     // aviso_corte_d6 agora vive no bucket atr_7_10 (card "6 dias · Pré bloqueio"),
     // então cada bucket usa seu próprio cap sem compartilhar limite.
     for (const bucket of BUCKET_ORDER) {
+    // Login admin IXC UMA VEZ por execução — evita que múltiplos logins
+    // paralelos derrubem uns aos outros (IXC só aceita 1 sessão por user).
+    let ixcSessionCookie: string | undefined;
+    try {
+      const ixcUser = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+      const ixcPass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+      if (ixcUser && ixcPass) {
+        const login = await adminLogin(ixcUser, ixcPass);
+        if (login.ok) ixcSessionCookie = login.cookie;
+        else console.warn("[auto-dispatch] ixc admin login falhou:", login.error);
+      }
+    } catch (e) {
+      console.warn("[auto-dispatch] ixc admin login exception:", String(e));
+    }
+
+    // aviso_corte_d6 agora vive no bucket atr_7_10 (card "6 dias · Pré bloqueio"),
+    // então cada bucket usa seu próprio cap sem compartilhar limite.
+    for (const bucket of BUCKET_ORDER) {
       const limit = Math.max(0, Math.min(50, Number(perRound[bucket] ?? 0)));
       if (limit === 0) {
         summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 };
         continue;
       }
-      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays);
+      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays, undefined, ixcSessionCookie);
       summary[bucket] = { ...r, limit };
       totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
     }
