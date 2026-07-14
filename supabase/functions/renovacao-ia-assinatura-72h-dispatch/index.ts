@@ -67,12 +67,20 @@ Deno.serve(async (req) => {
 
     // 1) Cohort AA
     const gapCutoffIso = new Date(Date.now() - MIN_GAP_DAYS * 86_400_000).toISOString();
+    // Filtros defensivos:
+    //  - status_internet='AA' vem do IXC e pode estar desatualizado (o sync roda a cada X min).
+    //    Se o cliente já assinou mas o sync ainda não trouxe o novo status, ele bate como AA
+    //    e recebe o nudge de novo — foi o bug reportado (LECE 47998, LEILA 49786 em 14/07/2026).
+    //  - Adicionamos: data_renovacao_efetiva IS NULL AND status_negociacao != 'renovado'
+    //    para não reimpactar quem já renovou (mesmo que o IXC ainda diga AA).
     let q = admin
       .from("contratos_renovacao")
-      .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, data_assinatura, status_negociacao, renovacao_cooldown_until, assinatura_recusada_at, assinatura_reminder_sent_at, assinatura_reminder_count, raw_ixc")
+      .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, data_assinatura, status_negociacao, renovacao_cooldown_until, assinatura_recusada_at, assinatura_reminder_sent_at, assinatura_reminder_count, data_renovacao_efetiva, raw_ixc")
       .eq("status_internet", "AA")
       .in("status_contrato", ["A", "N"])
       .is("assinatura_recusada_at", null)
+      .is("data_renovacao_efetiva", null)
+      .neq("status_negociacao", "renovado")
       .or(`assinatura_reminder_count.is.null,assinatura_reminder_count.lt.${MAX_REMINDERS}`)
       .or(`assinatura_reminder_sent_at.is.null,assinatura_reminder_sent_at.lt.${gapCutoffIso}`)
       .limit(2000);
