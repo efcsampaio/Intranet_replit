@@ -56,13 +56,23 @@ Deno.serve(async (req) => {
     const { startISO, endISO, label } = daySPRange();
     const startHourISO = new Date(Date.now() - 3600_000).toISOString();
 
-    // Outreaches do template no dia
-    const { data: outs } = await admin
-      .from("renovacao_outreach")
-      .select("status, sent_at, phone, button_clicked, replied_at")
-      .eq("template_name", TEMPLATE)
-      .gte("sent_at", startISO)
-      .lt("sent_at", endISO);
+    // Outreaches do template no dia (paginado para não capar em 1000)
+    const rows: any[] = [];
+    const PAGE = 1000;
+    for (let offset = 0; ; offset += PAGE) {
+      const { data: page } = await admin
+        .from("renovacao_outreach")
+        .select("status, sent_at, phone, button_clicked, replied_at")
+        .eq("template_name", TEMPLATE)
+        .gte("sent_at", startISO)
+        .lt("sent_at", endISO)
+        .order("sent_at", { ascending: true })
+        .range(offset, offset + PAGE - 1);
+      const chunk = page || [];
+      rows.push(...chunk);
+      if (chunk.length < PAGE) break;
+    }
+
 
     const rows = outs || [];
     const rowsHora = rows.filter((o: any) => o.sent_at >= startHourISO);
