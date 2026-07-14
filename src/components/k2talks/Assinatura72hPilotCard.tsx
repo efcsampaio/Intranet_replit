@@ -78,7 +78,7 @@ export default function Assinatura72hPilotCard() {
         seen.add(key);
         dedupOuts.push(o);
       }
-      const ids = Array.from(new Set(outs.map((o) => o.renovacao_id).filter(Boolean))) as string[];
+      const ids = Array.from(new Set(dedupOuts.map((o) => o.renovacao_id).filter(Boolean))) as string[];
       let contratos: ContratoRow[] = [];
       if (ids.length) {
         const { data: crs } = await (supabase as any)
@@ -88,7 +88,7 @@ export default function Assinatura72hPilotCard() {
         contratos = (crs ?? []) as ContratoRow[];
       }
       const byId = new Map(contratos.map((c) => [c.id, c]));
-      const merged: MergedLead[] = outs.map((o) => ({
+      const merged: MergedLead[] = dedupOuts.map((o) => ({
         ...o,
         contrato: o.renovacao_id ? byId.get(o.renovacao_id) ?? null : null,
       }));
