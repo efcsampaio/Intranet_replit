@@ -56,6 +56,12 @@ export default function QueueFailuresModal({
 }: Props) {
   const [rows, setRows] = useState<FailRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const normalize = (s: string | null | undefined) =>
+    (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const digits = (s: string | null | undefined) => (s || "").replace(/\D/g, "");
+
 
   const load = async () => {
     setLoading(true);
