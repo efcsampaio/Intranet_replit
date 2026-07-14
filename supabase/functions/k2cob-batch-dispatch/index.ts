@@ -165,6 +165,21 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Login admin IXC UMA VEZ por execução — evita "Sua sessão foi finalizada"
+    // causado por logins paralelos (IXC só aceita 1 sessão ativa por usuário).
+    let ixcSessionCookie: string | undefined;
+    try {
+      const ixcUser = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+      const ixcPass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+      if (ixcUser && ixcPass) {
+        const login = await adminLogin(ixcUser, ixcPass);
+        if (login.ok) ixcSessionCookie = login.cookie;
+        else console.warn("[batch-dispatch] ixc admin login falhou:", login.error);
+      }
+    } catch (e) {
+      console.warn("[batch-dispatch] ixc admin login exception:", String(e));
+    }
+
 
 
     // Carrega blacklist + protegidos por retenção final + contratos que JÁ
