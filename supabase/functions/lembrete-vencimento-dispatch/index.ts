@@ -26,6 +26,57 @@ const VIDEO_HANDLE = Deno.env.get("WHATSAPP_LEMBRETE_VIDEO_ID") || ""; // media 
 const VIDEO_URL = Deno.env.get("WHATSAPP_LEMBRETE_VIDEO_URL") || ""; // link publico do mp4
 
 const GRAPH_VERSION = "v21.0";
+const IXC_BASE = "https://sistemak2.com.br/webservice/v1";
+
+// Rede de segurança contra pagamentos ocorridos DEPOIS do lembrete-vencimento-sync:
+// consulta o IXC em tempo real p/ um lote de titulos e devolve os IDs já quitados
+// (status R ou data_pagamento preenchida). Sem isto, clientes que pagaram entre a
+// última sincronização do k2cob_titulos_historico e o disparo recebem lembrete
+// indevido — foi o que aconteceu no ciclo do dia 15.
+async function ixcTitulosPagos(ixcToken: string, tituloIds: string[]): Promise<Set<string>> {
+  const pagos = new Set<string>();
+  const ids = tituloIds.filter(Boolean);
+  if (ids.length === 0) return pagos;
+  for (let i = 0; i < ids.length; i += 100) {
+    const chunk = ids.slice(i, i + 100);
+    const params = new URLSearchParams({
+      qtype: "fn_areceber.id",
+      query: chunk.join(","),
+      oper: "IN",
+      page: "1",
+      rp: String(chunk.length),
+      sortname: "fn_areceber.id",
+      sortorder: "asc",
+    });
+    try {
+      const res = await fetch(`${IXC_BASE}/fn_areceber`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Basic ${btoa(ixcToken)}`,
+          ixcsoft: "listar",
+        },
+        body: params.toString(),
+      });
+      const text = await res.text();
+      if (!res.ok) {
+        console.warn(`[dispatch] IXC pagos ${res.status}: ${text.slice(0, 200)}`);
+        continue;
+      }
+      const j = JSON.parse(text);
+      const regs: any[] = Array.isArray(j?.registros) ? j.registros : [];
+      for (const r of regs) {
+        const dp = String(r?.data_pagamento ?? "").trim();
+        const st = String(r?.status ?? "").trim().toUpperCase();
+        const dpValido = dp && dp !== "0000-00-00" && dp !== "0000-00-00 00:00:00";
+        if (dpValido || st === "R" || st === "C") pagos.add(String(r.id));
+      }
+    } catch (e) {
+      console.warn(`[dispatch] IXC pagos chunk falhou: ${(e as any)?.message}`);
+    }
+  }
+  return pagos;
+}
 
 async function sendSorteTemplate(opts: {
   creds: { token: string; phoneNumberId: string };
