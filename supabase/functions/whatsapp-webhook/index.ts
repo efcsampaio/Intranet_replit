@@ -1111,28 +1111,91 @@ Deno.serve(async (req) => {
             }
           } else {
             const ixcToken = Deno.env.get("DEVLEM1_API_TOKEN") || Deno.env.get("IXC_API_TOKEN") || Deno.env.get("IXC_TOKEN") || "";
+            const ixcUser = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+            const ixcPass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+            const WA_TOKEN_EARLY = Deno.env.get("WHATSAPP_ACCESS_TOKEN");
+            const WA_PHONE_ID_EARLY = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
             const promisedTituloId = (alvo as any).pix_titulo_id
               ? String((alvo as any).pix_titulo_id)
               : "";
-            try {
-              // 1) Se o disparo do template gravou um pix_titulo_id, honra ELE
-              //    (consistência entre valor/venc do template e EMV entregue).
-              //    Se o título já foi baixado (status != 'A'), cai no fallback.
-              if (promisedTituloId) {
-                result = await fetchPixForTitle(ixcToken, promisedTituloId);
-                if (!result.ok && result.error === "titulo_not_open") {
-                  console.log("[webhook] pix_titulo_id promisso já baixado, fallback pro mais antigo", {
-                    phone,
-                    contract: (alvo as any).ixc_contract_id,
-                    titulo: promisedTituloId,
-                  });
-                  result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id);
+            // Retry: em caso de falha (tipicamente sessão IXC derrubada),
+            // avisa o cliente "1 minutinho", relogga e tenta de novo, até 3
+            // tentativas totais antes de derivar para atendente humano.
+            const MAX_PIX_ATTEMPTS = 3;
+            const RETRY_DELAY_MS = 8_000;
+            let sessionCookie = "";
+            result = { ok: false, error: "not_attempted" } as any;
+            for (let attempt = 1; attempt <= MAX_PIX_ATTEMPTS; attempt++) {
+              try {
+                // 1) Se o disparo do template gravou um pix_titulo_id, honra ELE
+                //    (consistência entre valor/venc do template e EMV entregue).
+                //    Se o título já foi baixado (status != 'A'), cai no fallback.
+                if (promisedTituloId) {
+                  result = await fetchPixForTitle(ixcToken, promisedTituloId, sessionCookie ? { sessionCookie } : undefined);
+                  if (!result.ok && result.error === "titulo_not_open") {
+                    console.log("[webhook] pix_titulo_id promisso já baixado, fallback pro mais antigo", {
+                      phone,
+                      contract: (alvo as any).ixc_contract_id,
+                      titulo: promisedTituloId,
+                    });
+                    result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id, sessionCookie ? { sessionCookie } : undefined);
+                  }
+                } else {
+                  result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id, sessionCookie ? { sessionCookie } : undefined);
                 }
-              } else {
-                result = await fetchPixForContract(ixcToken, (alvo as any).ixc_contract_id);
+              } catch (e) {
+                result = { ok: false, error: `ixc_exception:${(e as Error).message}` };
               }
-            } catch (e) {
-              result = { ok: false, error: `ixc_exception:${(e as Error).message}` };
+
+              if (result.ok && result.code) break;
+              if (attempt >= MAX_PIX_ATTEMPTS) break;
+
+              console.warn("[webhook] pix attempt failed, retrying", {
+                phone,
+                contract: (alvo as any).ixc_contract_id,
+                attempt,
+                error: result.error,
+              });
+
+              // Na 1ª falha, avisa o cliente para segurar um minutinho
+              if (attempt === 1 && WA_TOKEN_EARLY && WA_PHONE_ID_EARLY) {
+                try {
+                  const firstName = String((alvo as any).client_name || "").split(/\s+/)[0] || "";
+                  const waitMsg =
+                    `Oi${firstName ? `, ${firstName}` : ""}! Me dá 1 minutinho enquanto eu gero seu *PIX atualizado*? 🙏`;
+                  const wr = await fetch(`https://graph.facebook.com/v21.0/${WA_PHONE_ID_EARLY}/messages`, {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${WA_TOKEN_EARLY}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      messaging_product: "whatsapp",
+                      to: phone,
+                      type: "text",
+                      text: { body: waitMsg, preview_url: false },
+                    }),
+                  });
+                  const wj = await wr.json().catch(() => ({}));
+                  const wid = wj?.messages?.[0]?.id ?? null;
+                  await admin.from("whatsapp_messages").insert({
+                    conversation_id: conversationId,
+                    role: "assistant",
+                    content: waitMsg,
+                    wa_message_id: wid,
+                    metadata: { kind: "k2cob_pix_wait", attempt },
+                  });
+                } catch (e) {
+                  console.warn("[webhook] pix wait msg failed:", e);
+                }
+              }
+
+              // Renova a sessão IXC (causa mais comum das falhas)
+              if (ixcUser && ixcPass) {
+                try {
+                  const login = await adminLogin(ixcUser, ixcPass);
+                  sessionCookie = login.ok ? login.cookie : "";
+                } catch { sessionCookie = ""; }
+              }
+
+              await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
             }
 
             // Atualiza cache do alvo (popula em sucesso; registra erro em falha)
