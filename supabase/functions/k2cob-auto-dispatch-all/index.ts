@@ -20,6 +20,7 @@ import {
   normalizeBlacklistPhone,
 } from "../_shared/blacklist.ts";
 import { prepareAndCachePix } from "../_shared/ixc-pix.ts";
+import { adminLogin } from "../_shared/ixc-session.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -185,6 +186,7 @@ async function dispatchBucket(
   limit: number,
   cooldownDays: number,
   forceTemplate?: string,
+  ixcSessionCookie?: string,
 ): Promise<{ sent: number; skipped: number; errors: number }> {
   if (!creds || limit <= 0) return { sent: 0, skipped: 0, errors: 0 };
   const rule = BUCKET_RULES[bucket];
@@ -373,13 +375,21 @@ async function dispatchBucket(
         // Pré-gera PIX (copia-e-cola) no IXC e cacheia em k2cob_contratos_alvo
         // para que, quando o cliente clicar em "Quero receber o PIX", o bot
         // responda na hora sem precisar acionar a equipe.
+        // IMPORTANTE: serializado (await) e reusando o mesmo cookie de sessão
+        // admin — o IXC só aceita 1 sessão ativa por usuário, então logins
+        // paralelos derrubam uns aos outros ("Sua sessão foi finalizada").
         const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
         if (IXC_TOKEN) {
-          prepareAndCachePix(admin, {
-            apiToken: IXC_TOKEN,
-            alvoId: String(alvo.id),
-            contractId,
-          }).catch((e) => console.warn(`[auto-dispatch][${bucket}] prepare pix failed:`, String(e)));
+          try {
+            await prepareAndCachePix(admin, {
+              apiToken: IXC_TOKEN,
+              alvoId: String(alvo.id),
+              contractId,
+              sessionCookie: ixcSessionCookie,
+            });
+          } catch (e) {
+            console.warn(`[auto-dispatch][${bucket}] prepare pix failed:`, String(e));
+          }
         }
       } catch (e) {
         console.warn(`[auto-dispatch][${bucket}] persist failed:`, String(e));
@@ -454,6 +464,21 @@ Deno.serve(async (req) => {
     const summary: Record<string, any> = {};
     let totalSent = 0, totalSkipped = 0, totalErrors = 0;
 
+    // Login admin IXC UMA VEZ por execução — evita que múltiplos logins
+    // paralelos derrubem uns aos outros (IXC só aceita 1 sessão por user).
+    let ixcSessionCookie: string | undefined;
+    try {
+      const ixcUser = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+      const ixcPass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+      if (ixcUser && ixcPass) {
+        const login = await adminLogin(ixcUser, ixcPass);
+        if (login.ok) ixcSessionCookie = login.cookie;
+        else console.warn("[auto-dispatch] ixc admin login falhou:", login.error);
+      }
+    } catch (e) {
+      console.warn("[auto-dispatch] ixc admin login exception:", String(e));
+    }
+
     // aviso_corte_d6 agora vive no bucket atr_7_10 (card "6 dias · Pré bloqueio"),
     // então cada bucket usa seu próprio cap sem compartilhar limite.
     for (const bucket of BUCKET_ORDER) {
@@ -462,7 +487,7 @@ Deno.serve(async (req) => {
         summary[bucket] = { sent: 0, skipped: 0, errors: 0, limit: 0 };
         continue;
       }
-      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays);
+      const r = await dispatchBucket(admin, creds, bucket, limit, cooldownDays, undefined, ixcSessionCookie);
       summary[bucket] = { ...r, limit };
       totalSent += r.sent; totalSkipped += r.skipped; totalErrors += r.errors;
     }

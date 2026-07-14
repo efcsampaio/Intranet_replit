@@ -17,6 +17,7 @@ import {
 } from "../_shared/whatsapp-cloud.ts";
 import { loadBlacklist, loadRetencaoFinalProtegidos, normalizeBlacklistPhone } from "../_shared/blacklist.ts";
 import { prepareAndCachePix } from "../_shared/ixc-pix.ts";
+import { adminLogin } from "../_shared/ixc-session.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -162,6 +163,21 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "whatsapp_cloud_not_configured" }), {
         status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    // Login admin IXC UMA VEZ por execução — evita "Sua sessão foi finalizada"
+    // causado por logins paralelos (IXC só aceita 1 sessão ativa por usuário).
+    let ixcSessionCookie: string | undefined;
+    try {
+      const ixcUser = Deno.env.get("IXC_ADMIN_USERNAME") || "";
+      const ixcPass = Deno.env.get("IXC_ADMIN_PASSWORD") || "";
+      if (ixcUser && ixcPass) {
+        const login = await adminLogin(ixcUser, ixcPass);
+        if (login.ok) ixcSessionCookie = login.cookie;
+        else console.warn("[batch-dispatch] ixc admin login falhou:", login.error);
+      }
+    } catch (e) {
+      console.warn("[batch-dispatch] ixc admin login exception:", String(e));
     }
 
 
@@ -361,15 +377,21 @@ Deno.serve(async (req) => {
         alreadySent.add(contractId);
 
         // Pré-gera PIX (copia-e-cola) no IXC e cacheia em k2cob_contratos_alvo.
-        // Quando o cliente clicar em "Quero receber o PIX", o bot responde na
-        // hora sem precisar acionar a equipe.
+        // Serializado (await) e reusando o mesmo cookie de sessão admin — o IXC
+        // só aceita 1 sessão ativa por usuário, então logins paralelos derrubam
+        // uns aos outros ("Sua sessão foi finalizada").
         const IXC_TOKEN = Deno.env.get("DEVLEM1_API_TOKEN") || "";
         if (IXC_TOKEN) {
-          prepareAndCachePix(admin, {
-            apiToken: IXC_TOKEN,
-            alvoId: String(alvo.id),
-            contractId,
-          }).catch((e) => console.warn("[k2cob-batch-dispatch] prepare pix failed:", String(e)));
+          try {
+            await prepareAndCachePix(admin, {
+              apiToken: IXC_TOKEN,
+              alvoId: String(alvo.id),
+              contractId,
+              sessionCookie: ixcSessionCookie,
+            });
+          } catch (e) {
+            console.warn("[k2cob-batch-dispatch] prepare pix failed:", String(e));
+          }
         }
 
         // Não marca human_handoff aqui — somente quando o cliente responder.
