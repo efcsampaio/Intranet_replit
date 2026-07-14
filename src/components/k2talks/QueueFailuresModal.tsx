@@ -247,38 +247,54 @@ export default function QueueFailuresModal({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {loading && rows.length === 0 && (
-                <TableRow className="border-slate-800">
-                  <TableCell colSpan={5} className="text-center text-slate-500 py-8">
-                    <Loader2 className="h-4 w-4 animate-spin inline mr-2" /> Carregando…
-                  </TableCell>
-                </TableRow>
-              )}
-              {!loading && rows.length === 0 && (
-                <TableRow className="border-slate-800">
-                  <TableCell colSpan={5} className="text-center text-slate-500 py-8">
-                    Nenhuma falha registrada nesta fila.
-                  </TableCell>
-                </TableRow>
-              )}
-              {rows.map((r) => (
-                <TableRow
-                  key={r.id}
-                  className="border-slate-800 hover:bg-slate-800/60 cursor-pointer"
-                  onClick={() => onOpenConversation?.({ phone: r.phone, clientName: r.client_name })}
-                >
-                  <TableCell className="text-slate-100 max-w-[260px] truncate">
-                    {r.client_name || <span className="text-slate-500">—</span>}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs text-slate-300">{fmtPhone(r.phone)}</TableCell>
-                  <TableCell className="font-mono text-xs text-slate-300">{r.ixc_contract_id || "—"}</TableCell>
-                  <TableCell className="text-xs text-rose-300 max-w-[320px] truncate" title={r.error || ""}>
-                    {r.error || "—"}
-                  </TableCell>
-                  <TableCell className="text-xs text-slate-500">{fmtDate(r.created_at)}</TableCell>
-                </TableRow>
-              ))}
+              {(() => {
+                const q = normalize(search.trim());
+                const dq = digits(search);
+                const filtered = search.trim()
+                  ? rows.filter(
+                      (r) =>
+                        normalize(r.client_name).includes(q) ||
+                        (dq.length > 0 && digits(r.phone).includes(dq)),
+                    )
+                  : rows;
+                if (loading && rows.length === 0) {
+                  return (
+                    <TableRow className="border-slate-800">
+                      <TableCell colSpan={5} className="text-center text-slate-500 py-8">
+                        <Loader2 className="h-4 w-4 animate-spin inline mr-2" /> Carregando…
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
+                if (!loading && filtered.length === 0) {
+                  return (
+                    <TableRow className="border-slate-800">
+                      <TableCell colSpan={5} className="text-center text-slate-500 py-8">
+                        {rows.length === 0 ? "Nenhuma falha registrada nesta fila." : "Nenhum resultado para a busca."}
+                      </TableCell>
+                    </TableRow>
+                  );
+                }
+                return filtered.map((r) => (
+                  <TableRow
+                    key={r.id}
+                    className="border-slate-800 hover:bg-slate-800/60 cursor-pointer"
+                    onClick={() => onOpenConversation?.({ phone: r.phone, clientName: r.client_name })}
+                  >
+                    <TableCell className="text-slate-100 max-w-[260px] truncate">
+                      {r.client_name || <span className="text-slate-500">—</span>}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs text-slate-300">{fmtPhone(r.phone)}</TableCell>
+                    <TableCell className="font-mono text-xs text-slate-300">{r.ixc_contract_id || "—"}</TableCell>
+                    <TableCell className="text-xs text-rose-300 max-w-[320px] truncate" title={r.error || ""}>
+                      {r.error || "—"}
+                    </TableCell>
+                    <TableCell className="text-xs text-slate-500">{fmtDate(r.created_at)}</TableCell>
+                  </TableRow>
+                ));
+              })()}
             </TableBody>
+
           </Table>
         </ScrollArea>
       </DialogContent>
