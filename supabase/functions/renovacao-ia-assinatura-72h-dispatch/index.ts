@@ -219,6 +219,7 @@ Deno.serve(async (req) => {
         assinatura_reminder_count: count + 1,
         ultimo_contato_at: nowIso,
       }).eq("id", (c as any).id);
+      sentPhonesThisRun.add(digits11);
 
       // Log em renovacao_outreach para rastreabilidade
       try {
