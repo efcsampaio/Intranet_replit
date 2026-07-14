@@ -16,6 +16,8 @@ import { K2TalksPersonas } from "@/components/k2talks/K2TalksPersonas";
 import { K2TalksQueuesAdmin } from "@/components/k2talks/K2TalksQueuesAdmin";
 import K2TalksAgentWorkspace from "@/components/k2talks/K2TalksAgentWorkspace";
 import IxcEnriquecerPage from "@/components/k2talks/IxcEnriquecerPage";
+import K2TalksGlobalSearch from "@/components/k2talks/K2TalksGlobalSearch";
+
 
 
 
