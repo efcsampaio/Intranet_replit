@@ -196,7 +196,15 @@ export default function QueueFailuresModal({
           <Badge className="bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/15">
             {rows.length} contato(s) com falha
           </Badge>
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por nome ou telefone..."
+            className="h-8 w-[240px] rounded-md bg-white/5 border border-white/10 text-xs px-2 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-cyan-500/40"
+          />
           <div className="ml-auto flex items-center gap-2">
+
             <Button
               variant="outline"
               size="sm"
