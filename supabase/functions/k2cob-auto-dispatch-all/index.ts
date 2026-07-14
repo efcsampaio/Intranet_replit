@@ -20,6 +20,7 @@ import {
   normalizeBlacklistPhone,
 } from "../_shared/blacklist.ts";
 import { prepareAndCachePix } from "../_shared/ixc-pix.ts";
+import { adminLogin } from "../_shared/ixc-session.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
