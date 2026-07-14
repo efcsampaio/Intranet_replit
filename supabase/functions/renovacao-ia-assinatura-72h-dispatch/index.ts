@@ -66,12 +66,15 @@ Deno.serve(async (req) => {
     }
 
     // 1) Cohort AA
+    const gapCutoffIso = new Date(Date.now() - MIN_GAP_DAYS * 86_400_000).toISOString();
     let q = admin
       .from("contratos_renovacao")
       .select("id, ixc_contrato_id, cliente_nome, cliente_telefone, data_assinatura, status_negociacao, renovacao_cooldown_until, assinatura_recusada_at, assinatura_reminder_sent_at, assinatura_reminder_count, raw_ixc")
       .eq("status_internet", "AA")
       .in("status_contrato", ["A", "N"])
       .is("assinatura_recusada_at", null)
+      .or(`assinatura_reminder_count.is.null,assinatura_reminder_count.lt.${MAX_REMINDERS}`)
+      .or(`assinatura_reminder_sent_at.is.null,assinatura_reminder_sent_at.lt.${gapCutoffIso}`)
       .limit(2000);
     const { data: cohort, error: cohortErr } = await q;
     if (cohortErr) throw cohortErr;
