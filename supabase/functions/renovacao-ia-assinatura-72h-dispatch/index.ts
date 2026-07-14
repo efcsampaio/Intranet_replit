@@ -184,6 +184,17 @@ Deno.serve(async (req) => {
       const phone = sanitizePhone(digits11);
       if (only_phones && !only_phones.some((p) => phone.endsWith(p.slice(-11)))) continue;
 
+      // Dedup por telefone (mesmo com force): evita reenvio quando outro contrato do mesmo
+      // número já disparou nos últimos MIN_GAP_DAYS ou neste mesmo batch.
+      if (recentPhones.has(digits11)) {
+        results.push({ contrato: cid, phone, status: "phone_dedupe_recent" });
+        continue;
+      }
+      if (sentPhonesThisRun.has(digits11)) {
+        results.push({ contrato: cid, phone, status: "phone_dedupe_batch" });
+        continue;
+      }
+
       const nome = firstName((c as any).cliente_nome) || "tudo bem";
 
       if (dry_run) {
