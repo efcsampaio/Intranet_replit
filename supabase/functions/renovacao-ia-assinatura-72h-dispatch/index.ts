@@ -108,6 +108,35 @@ Deno.serve(async (req) => {
       return ka < kb ? -1 : ka > kb ? 1 : 0;
     });
 
+    // Dedupe por telefone: telefones que já receberam o template nos últimos MIN_GAP_DAYS
+    // ficam bloqueados mesmo com force=true (evita disparo múltiplo quando o mesmo número
+    // tem vários contratos AA ou quando o operador re-executa a função em lote).
+    const phoneGapCutoffIso = new Date(nowMs - MIN_GAP_DAYS * 86_400_000).toISOString();
+    const recentPhones = new Set<string>();
+    {
+      const phoneList = Array.from(new Set(
+        (cohort || [])
+          .map((c: any) => String(c.cliente_telefone || "").replace(/\D/g, "").slice(-11))
+          .filter(Boolean)
+      ));
+      for (let i = 0; i < phoneList.length; i += 200) {
+        const slice = phoneList.slice(i, i + 200);
+        const orExpr = slice.map((p) => `phone.ilike.%${p}`).join(",");
+        const { data } = await admin
+          .from("renovacao_outreach")
+          .select("phone")
+          .eq("template_name", templateName)
+          .gte("sent_at", phoneGapCutoffIso)
+          .or(orExpr);
+        for (const r of data || []) {
+          const k = String((r as any).phone || "").replace(/\D/g, "").slice(-11);
+          if (k) recentPhones.add(k);
+        }
+      }
+    }
+    // Telefones já enviados NESTE batch (dedup intra-execução)
+    const sentPhonesThisRun = new Set<string>();
+
     const results: any[] = [];
     let sent = 0, dry = 0, processed = 0;
 
